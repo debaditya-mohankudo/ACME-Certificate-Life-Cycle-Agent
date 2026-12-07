@@ -107,9 +107,9 @@ logger.info("Processing domain: %s", domain)
 
 ## MCP Operations
 
-- MCP server usage: [MCP_SERVER.md](../MCP_SERVER.md)
-- MCP implementation details: [MCP_IMPLEMENTATION_DETAILS.md](../MCP_IMPLEMENTATION_DETAILS.md)
-- MCP serialization/locking rationale: [MCP_TOOL_SERIALIZATION.md](../MCP_TOOL_SERIALIZATION.md)
+- MCP server usage: MCP_SERVER.md (removed)
+- MCP implementation details: MCP_IMPLEMENTATION_DETAILS.md (removed)
+- MCP serialization/locking rationale: MCP_TOOL_SERIALIZATION.md (removed)
 
 ---
 

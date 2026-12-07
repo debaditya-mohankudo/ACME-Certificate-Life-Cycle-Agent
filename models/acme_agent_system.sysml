@@ -109,15 +109,13 @@ package AcmeAgentSystem {
     }
 
     part def ControlSurfaces {
-        doc /* The ways a human or another program drives the agent: the CLI,
-             * the MCP server, and the terminal UI. Corresponds to main.py,
-             * mcp_server.py and tui/.
+        doc /* The way a human or another program drives the agent: the CLI.
+             * Corresponds to main.py. The Claude skills under .claude/skills
+             * run that CLI and add no entry point of their own.
              *
-             * Everything reaching the system from outside crosses here, which
-             * makes it the right place for input validation — notably the
-             * guard preventing a caller-supplied domain from escaping the
-             * configured certificate directory — and for serialising mutating
-             * calls so two of them cannot reconfigure the process at once. */
+             * Everything reaching the system from outside crosses here. One
+             * process serves one command, so no two calls can reconfigure it
+             * at once. */
         part foundation : Foundation;
     }
 

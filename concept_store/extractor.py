@@ -21,7 +21,6 @@ _MODEL = os.environ.get("LLM_MODEL", "sonnet")
 _SOURCE_FILES = [
     "config.py",
     "main.py",
-    "mcp_server.py",
     "logger.py",
     "agent/graph.py",
     "agent/revocation_graph.py",

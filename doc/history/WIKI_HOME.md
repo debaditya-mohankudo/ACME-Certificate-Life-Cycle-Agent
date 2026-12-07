@@ -15,7 +15,7 @@ Use this table when answering user questions with minimal hops.
 | "How does the protocol/graph work?" | [WIKI_ARCHITECTURE.md](WIKI_ARCHITECTURE.md) | [HOW_IT_WORKS.md](../HOW_IT_WORKS.md) | [DESIGN_PRINCIPLES.md](../design/DESIGN_PRINCIPLES.md), [RFC_COMPLIANCE.md](../design/RFC_COMPLIANCE.md) |
 | "How do I run/configure this?" | [WIKI_OPERATIONS.md](WIKI_OPERATIONS.md) | [SETUP.md](../SETUP.md), [USAGE.md](../USAGE.md) | [CONFIGURATION.md](../CONFIGURATION.md) |
 | "Is this secure/tested/observable?" | [WIKI_SECURITY_QUALITY.md](WIKI_SECURITY_QUALITY.md) | [SECURITY.md](../SECURITY.md), [CI_TEST_COVERAGE.md](CI_TEST_COVERAGE.md) | [SECURITY.md](../SECURITY.md) |
-| "How does MCP mode work?" | [WIKI_OPERATIONS.md](WIKI_OPERATIONS.md) | [MCP_SERVER.md](../MCP_SERVER.md), [MCP_IMPLEMENTATION_DETAILS.md](../MCP_IMPLEMENTATION_DETAILS.md) | [MCP_SERVER.md](../MCP_SERVER.md) |
+| "How does MCP mode work?" | [WIKI_OPERATIONS.md](WIKI_OPERATIONS.md) | MCP_SERVER.md (removed), MCP_IMPLEMENTATION_DETAILS.md (removed) | MCP_SERVER.md (removed) |
 | "What Python patterns are used?" | [WIKI_ARCHITECTURE.md](WIKI_ARCHITECTURE.md) | [PYTHONIC_IDIOMS.md](PYTHONIC_IDIOMS.md) | [PYTHONIC_IDIOMS.md](PYTHONIC_IDIOMS.md) |
 | "How do I add CA-specific finalize params?" | [DESIGN_CA_FINALIZE_PARAM_CUSTOMIZATION.md](../design/DESIGN_CA_FINALIZE_PARAM_CUSTOMIZATION.md) | [`acme/client.py`](../../acme/client.py) | [DESIGN_CA_FINALIZE_PARAM_CUSTOMIZATION.md](../design/DESIGN_CA_FINALIZE_PARAM_CUSTOMIZATION.md) |
 

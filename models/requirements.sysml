@@ -12,32 +12,9 @@ package Requirements {
          * the honest response is to record that rather than to split the
          * wording until it looks clean. No requirement below needed it.
          *
-         * ONE BUILDER, TWO LIFETIMES — corrected from an earlier revision of
-         * this file, which called the settings override a duplicated rule with
-         * only one exception-safe copy. That was wrong, and the correction is
-         * kept visible because the claim was committed and someone may have
-         * read it.
-         *
-         * Construction is already shared: mcp_server.py imports
-         * build_settings_from_override from main.py, so there is one
-         * implementation of how an override is built. Only the application
-         * differs, and it differs because the lifetimes do. The CLI replaces
-         * the settings singleton once at startup and never restores it — the
-         * process exits afterwards, so there is nothing to restore to and no
-         * later caller to protect. The MCP server restores in a finally
-         * because it is long-lived and serves many calls, where one call's
-         * configuration leaking into the next would be a real defect.
-         *
-         * Two correct answers to different questions, not one rule
-         * implemented twice. The lesson worth keeping: "the same thing is
-         * done differently in two places" is a hypothesis, and the cheap test
-         * is whether the two places have the same lifetime.
-         *
          * DELIBERATELY ABSENT: no requirement constrains throughput, latency,
          * or concurrency-as-a-goal. Sequential processing is a commitment this
-         * model records as structure, not a limitation to be lifted later.
-         * There is also no requirement covering the terminal UI, which
-         * presents state it does not own. */
+         * model records as structure, not a limitation to be lifted later. */
 
     private import AcmeAgentSystem::*;
 
@@ -96,14 +73,7 @@ package Requirements {
              * (Windows); a failed setrlimit call is logged and the process
              * continues rather than exiting, matching this project's
              * general posture of hardening controls that degrade rather
-             * than block operation.
-             *
-             * As of this writing this is implemented for main.py's CLI
-             * entrypoint only; mcp_server.py, the other long-lived process
-             * under ControlSurfaces that also handles key material, does
-             * not yet call it (tracked separately). The satisfy relation
-             * below reflects the CLI-only implementation, not full
-             * ControlSurfaces coverage. */
+             * than block operation. */
     }
     satisfy requirement CoreDumpSuppressionRequirement by system.controlSurfaces;
 
@@ -259,29 +229,12 @@ package Requirements {
     satisfy requirement ScheduledRevocationApprovalRequirement by system.revocationWorkflow;
 
     requirement def CertificatePathConfinementRequirement {
-        doc /* Source: mcp_server.py. A caller-supplied domain cannot contain
-             * path separators, parent-directory references, or a leading dot,
-             * and generated material always lands under the configured
-             * certificate directory.
-             *
-             * The MCP surface accepts input from another program rather than
-             * from a person reading a prompt, so a domain name reaching it is
-             * untrusted input in the ordinary security sense. */
+        doc /* Source: storage/filesystem.py sanitize_domain_for_path. Path
+             * separators are stripped from a domain name before it becomes a
+             * directory under the certificate store. Nothing more is claimed:
+             * a name that is exactly a dot segment is not rejected. */
     }
-    satisfy requirement CertificatePathConfinementRequirement by system.controlSurfaces;
-
-    requirement def SerializedMutatingCallRequirement {
-        doc /* Source: mcp_server.py. Mutating tool calls are serialised so
-             * only one reconfigures process-global settings at a time, while
-             * read-only tools never block on that lock.
-             *
-             * The agent keeps resolved settings in a process singleton, so two
-             * concurrent callers each overriding it would interleave into a
-             * configuration neither asked for. Serialising the mutators is the
-             * narrow fix; making the settings immutable per call would be the
-             * broad one. */
-    }
-    satisfy requirement SerializedMutatingCallRequirement by system.controlSurfaces;
+    satisfy requirement CertificatePathConfinementRequirement by system.certificateStore;
 
     requirement def ReadOnlyQueryPurityRequirement {
         doc /* Source: main.py. The status and expiry query commands neither

@@ -1,6 +1,6 @@
 """Tests for storage/filesystem.py's parse_issuer() — used by
-main.get_domain_statuses() to surface the issuing CA in the TUI's Domain
-Status screen and any other status consumer.
+main.get_domain_statuses() to surface the issuing CA in
+--domain-status output.
 """
 from __future__ import annotations
 

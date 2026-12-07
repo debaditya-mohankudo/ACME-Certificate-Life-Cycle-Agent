@@ -322,9 +322,9 @@
       "confidence": 0.9,
       "contracts": [
         "EXIT_OK=0, EXIT_STARTUP_ERROR=1, EXIT_DOMAINS_FAILED=2 are module constants in main.py; docs and tests reference these values",
-        "Only cmd_once maps final_state to an exit code; run_once returns the final state to every caller (CLI, run_scheduled, mcp_server._run_renew_once) and never exits on a failed domain",
-        "cmd_revoke_cert applies the same mapping to failed_revocations (EXIT_DOMAINS_FAILED); run_revocation returns the state and never exits on a failed domain. Revocation is CLI/manifest only: the MCP server has no revoke tool",
-        "A clean --once run returns normally from main() rather than calling sys.exit(0)"
+        "A clean --once run returns normally from main() rather than calling sys.exit(0)",
+        "Only cmd_once maps final_state to an exit code; run_once returns the final state to every caller (CLI, run_scheduled) and never exits on a failed domain",
+        "cmd_revoke_cert applies the same mapping to failed_revocations (EXIT_DOMAINS_FAILED); run_revocation returns the state and never exits on a failed domain. Revocation is CLI/manifest only"
       ],
       "created_at": "2026-12-07T03:21:31.613274+00:00",
       "description": "`main.py --once` exits with one of three codes, each with one meaning, so cron/systemd/Kubernetes can alert: 0 = all due renewed or nothing due, 1 = could not start or crashed (bad config, bad flag, no domains, unhandled exception), 2 = run finished with failed_renewals non-empty.",
@@ -334,16 +334,14 @@
         "main.py:main",
         "main.py:run_once",
         "main.py:run_revocation",
-        "mcp_server.py:_run_renew_once",
         "tests/test_cli_exit_codes.py",
         "tests/test_cli_overrides.py:test_cli_rejects_unknown_ca_provider"
       ],
       "invariants": [
         "Exit 2 is produced only by a non-empty failed_renewals: _CliArgumentParser.error exits 1, so argparse's usage-error 2 never reaches the process",
-        "An exception escaping graph.invoke exits 1 by the interpreter's default (traceback), not 2",
-        "mcp_server renew_once on a partial failure returns the state; it never sees a SystemExit(2) and so never turns it into RuntimeError"
+        "An exception escaping graph.invoke exits 1 by the interpreter's default (traceback), not 2"
       ],
-      "last_validated": "2026-12-07T21:52:51.007103+00:00",
+      "last_validated": "2026-12-07T22:16:32.025940+00:00",
       "module": "main.py",
       "name": "cli-once-exit-codes",
       "related": [
@@ -407,7 +405,7 @@
     "core-dump-suppression-at-startup": {
       "confidence": 0.85,
       "contracts": [
-        "Covers every CLI subcommand (--once, --schedule, --revoke-cert, --generate-test-cert, --tui) via a single call at the top of main(), not per-subcommand"
+        "Covers every CLI subcommand (--once, --schedule, --revoke-cert, --generate-test-cert) via a single call at the top of main(), not per-subcommand"
       ],
       "created_at": "2026-08-15T15:46:09.148076+00:00",
       "description": "suppress_core_dumps() sets RLIMIT_CORE=0 via the resource module at the very start of main(), before argument parsing and before any lazy import that could generate domain/account private key material, so a process crash cannot leave that key material in an on-disk core dump.",
@@ -422,7 +420,7 @@
         "Absence of the resource module (Windows) is a no-op, not a crash",
         "A failed setrlimit call (ValueError/OSError) is logged and the process continues rather than exiting"
       ],
-      "last_validated": "2026-08-15T15:46:09.148140+00:00",
+      "last_validated": "2026-12-07T22:16:32.096562+00:00",
       "module": "main.py",
       "name": "core-dump-suppression-at-startup",
       "related": [
@@ -562,7 +560,7 @@
         "ACME_INSECURE=True is test-only -- it disables TLS verification against Pebble's self-signed CA and must never appear in a real config"
       ],
       "created_at": "2026-08-31T05:42:15.590165+00:00",
-      "description": "The Pebble integration tests drive the real compiled graph end-to-end against a local stub CA, but they are environment-gated and excluded from CI. requires_pebble is a pytest.mark.skipif guard that probes a live socket at collection time (TCP localhost:14000) with a 1s timeout -- an absent server means the test is skipped, never failed. CI (.github/workflows/tests.yml) runs `pytest -m \"not integration\"` under `-n auto`, so integration coverage is a local/manual gate only, never enforced by CI. The `integration` marker (pyproject.toml) also means 'run sequentially only': these tests share the process-wide config.settings singleton and one Pebble instance, so parallel execution would corrupt state. The pebble_settings fixture swaps the whole config.settings object (a Settings pointed at the local stub, CA_PROVIDER='custom', ACME_INSECURE=True) and restore the original in teardown -- the same singleton-swap pattern as runtime-settings-override-singleton-swap and mcp-temporary-settings-override-contextmanager. Pebble runs with PEBBLE_VA_ALWAYS_VALID=1 so HTTP-01/DNS-01 challenges auto-approve without real DNS or port-80 access.",
+      "description": "The Pebble integration tests drive the real compiled graph end-to-end against a local stub CA, but they are environment-gated and excluded from CI. requires_pebble is a pytest.mark.skipif guard that probes a live socket at collection time (TCP localhost:14000) with a 1s timeout -- an absent server means the test is skipped, never failed. CI (.github/workflows/tests.yml) runs `pytest -m \"not integration\"` under `-n auto`, so integration coverage is a local/manual gate only, never enforced by CI. The `integration` marker (pyproject.toml) also means 'run sequentially only': these tests share the process-wide config.settings singleton and one Pebble instance, so parallel execution would corrupt state. The pebble_settings fixture swaps the whole config.settings object (a Settings pointed at the local stub, CA_PROVIDER='custom', ACME_INSECURE=True) and restore the original in teardown -- the same singleton-swap pattern as runtime-settings-override-singleton-swap. Pebble runs with PEBBLE_VA_ALWAYS_VALID=1 so HTTP-01/DNS-01 challenges auto-approve without real DNS or port-80 access.",
       "evidence": [
         "tests/conftest.py:requires_pebble",
         "tests/conftest.py:pebble_settings",
@@ -577,7 +575,7 @@
         "integration-marked tests run sequentially, never under `-n auto` -- they share config.settings and a single Pebble instance",
         "pebble_settings restores the original config.settings object in teardown; swapping settings without the fixture leaks the stub config into later tests"
       ],
-      "last_validated": "2026-12-07T21:52:53.829610+00:00",
+      "last_validated": "2026-12-07T22:16:32.167034+00:00",
       "module": "tests/conftest.py",
       "name": "integration-tests-pebble-env-gated-ci-excluded",
       "related": []
@@ -629,78 +627,6 @@
       "related": [
         "jsonl-structured-logging",
         "acme-error-routing-triad"
-      ]
-    },
-    "mcp-ca-input-mode-explicit-resolution": {
-      "confidence": 0.85,
-      "contracts": [
-        "Tool callers get explicit ValueError rather than silently ignored/misapplied overrides"
-      ],
-      "created_at": "2026-07-03T22:48:21.989815+00:00",
-      "description": "_resolve_ca_inputs requires explicit ca_input_mode ('config' or 'custom') rather than inferring from optional params, validating ca_provider against known choices and URL scheme when in 'custom' mode. Only the side-effect-free health tool calls it; write tools take no CA override, and neither revocation nor test-cert generation is an MCP tool (task:b300ed71, task:a3230fcd).",
-      "evidence": [
-        "mcp_server.py:_resolve_ca_inputs"
-      ],
-      "invariants": [
-        "ca_input_mode must be 'config' or 'custom'",
-        "In 'custom' mode both ca_provider and acme_directory_url are required and validated",
-        "No MCP tool that writes (renew_once) accepts ca_provider or acme_directory_url, and no MCP tool revokes or generates test certs; tests/test_mcp_server_security.py::TestIrreversibleActionsNotExposed enforces all three (task:a3230fcd)"
-      ],
-      "last_validated": "2026-12-07T09:52:17.807218+00:00",
-      "module": "mcp_server.py",
-      "name": "mcp-ca-input-mode-explicit-resolution",
-      "related": [
-        "mcp-tool-serialization-lock",
-        "mcp-temporary-settings-override-contextmanager"
-      ]
-    },
-    "mcp-temporary-settings-override-contextmanager": {
-      "confidence": 0.9,
-      "contracts": [
-        "Callers can pass per-request settings_override without affecting subsequent MCP calls"
-      ],
-      "created_at": "2026-07-03T22:48:21.989560+00:00",
-      "description": "_temporary_settings_override swaps config.settings for the duration of a single tool call and restores the original in a finally block, enabling per-call CA overrides without permanently mutating global state (unlike main.py's CLI override).",
-      "evidence": [
-        "mcp_server.py:_temporary_settings_override"
-      ],
-      "invariants": [
-        "config.settings is always restored to its prior value after the tool call, even on exception"
-      ],
-      "last_validated": "2026-07-14T23:00:44.681391+00:00",
-      "module": "mcp_server.py",
-      "name": "mcp-temporary-settings-override-contextmanager",
-      "related": [
-        "mcp-tool-serialization-lock",
-        "mcp-ca-input-mode-explicit-resolution",
-        "runtime-settings-override-singleton-swap"
-      ]
-    },
-    "mcp-tool-serialization-lock": {
-      "confidence": 0.85,
-      "contracts": [
-        "Concurrent MCP tool calls cannot interleave settings overrides mid-operation",
-        "_operation_lock(required=False) is a no-op passthrough, not a shared-read lock — it yields immediately without touching _MCP_OPERATION_LOCK"
-      ],
-      "created_at": "2026-07-03T22:48:21.989314+00:00",
-      "description": "State-mutating MCP tools (health, renew_once) acquire a process-wide asyncio.Lock via _operation_lock(required=True) to serialize execution against the shared config.settings singleton override mechanism; the five read-only tools (expiring_in_30_days, expiring_within, list_managed_domains, read_cert_details, domain_status) pass required=False and skip locking. Audited end to end on 2026-08-02 (task:113c2e1d): all nine tools (then including revoke_cert and generate_test_cert, since removed, task:b300ed71, task:a3230fcd) classified correctly, with no unwrapped mutator.",
-      "evidence": [
-        "mcp_server.py:_operation_lock",
-        "mcp_server.py:_temporary_settings_override",
-        "main.py:build_settings_from_override"
-      ],
-      "invariants": [
-        "Only one mutating MCP tool call touches config.settings/global state at a time",
-        "Read-only tools never block on or require the lock",
-        "LATENT COUPLING, currently benign: _temporary_settings_override swaps the process-global config.settings, and read-only tools deliberately do not block, so a reader can observe another call's override mid-flight. Harmless today only because build_settings_from_override copies the base settings and changes exactly two fields, CA_PROVIDER and ACME_DIRECTORY_URL, which no read-only tool depends on — they read CERT_STORE_PATH, which is preserved. Widening what an override may change would silently turn this into a real cross-call leak, and the read-only tools would not serialize against it.",
-        "Only health accepts CA inputs and wraps its body in _temporary_settings_override. renew_once holds the lock as a mutator but takes no CA parameters and runs against config.settings. Absence of the override there is deliberate (task:b300ed71), not an oversight."
-      ],
-      "last_validated": "2026-12-07T09:52:20.515764+00:00",
-      "module": "mcp_server.py",
-      "name": "mcp-tool-serialization-lock",
-      "related": [
-        "mcp-temporary-settings-override-contextmanager",
-        "mcp-ca-input-mode-explicit-resolution"
       ]
     },
     "node-callable-structural-protocol": {
@@ -994,13 +920,12 @@
       "invariants": [
         "Override only occurs if at least one of ca_provider/acme_directory_url is provided"
       ],
-      "last_validated": "2026-07-14T23:00:44.681391+00:00",
+      "last_validated": "2026-12-07T22:16:32.230320+00:00",
       "module": "main.py",
       "name": "runtime-settings-override-singleton-swap",
       "related": [
         "cli-readonly-query-commands",
-        "cli-command-registry-dispatch",
-        "mcp-temporary-settings-override-contextmanager"
+        "cli-command-registry-dispatch"
       ]
     },
     "scheduled-revocation-approved-manifest": {
@@ -1082,6 +1007,6 @@
     "extracted_at": "2026-07-04T03:55:16.785719+00:00",
     "last_reviewed": "2026-07-14T23:01:26.831965+00:00",
     "note": "validated at 537226e0c7be97d19517385e35523d0b6158c5c4; deep-corrected evidence for config.py/main.py/scanner.py/storage.py-derived concepts (drifted line ranges from AcmeConfig/SpiffeConfig split + CLI additions), fast-path bumped last_validated for concepts whose module had zero commits since prior extraction commit 4d79b09a1a0699e9807113c883511f6001034b73",
-    "updated_at": "2026-12-07T22:10:37.782356+00:00"
+    "updated_at": "2026-12-07T22:16:32.230372+00:00"
   }
 }

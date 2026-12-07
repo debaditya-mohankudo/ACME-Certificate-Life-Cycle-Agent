@@ -28,6 +28,9 @@ per-domain retry budget still falls back to logging the domain to
 aborts the whole run over one domain's failure. Make sure the user
 understands that before you run it.
 
+`python main.py --help` is the reference for flags and exit codes; if it
+disagrees with this file, it wins.
+
 ## 1. Collect inputs (plain English, one question at a time)
 
 1. **Domain name(s)** — "Which domain(s) do you want to revoke the
@@ -41,8 +44,7 @@ understands that before you run it.
 
 2. **Reason** — present as a plain-English choice, mapped to `--reason`
    (RFC 5280 codes; only these four are exposed by this CLI — see
-   `main.py`'s `--reason` help text and `tui/screens/revoke.py:
-   REASON_CODE_CHOICES`):
+   `main.py`'s `--reason` help text):
    - "No particular reason / just don't need it anymore" → `0` (unspecified)
    - "The private key leaked or was stolen" → `1` (keyCompromise) — flag
      this as urgent; also recommend the user rotate/replace the key itself,

@@ -197,11 +197,3 @@ python main.py --run-revocations
 | `invalid` | the manifest file no longer matches its digest |
 
 Each manifest runs at most once. `executing`, `partial`, `failed` and the statuses above are never retried automatically; read the log and plan a new manifest. Manifests are JSON files in `REVOCATION_MANIFEST_PATH` (default `./revocations`) and record per-domain `revoked`/`failed` outcomes. `--run-revocations` exits `2` unless every manifest it touched finished `executed`.
-
-## Run as MCP server
-
-```bash
-python mcp_server.py
-```
-
-See [MCP server usage](MCP_SERVER.md) for the tool list and integration notes.

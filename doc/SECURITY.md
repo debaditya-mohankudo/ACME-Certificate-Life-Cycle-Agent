@@ -22,7 +22,7 @@ where in the code it lives, and what threat it addresses.
 
 ## Retrieval keywords
 
-`security`, `private key`, `account key isolation`, `atomic writes`, `tls verification`, `ACME_INSECURE`, `credential handling`, `file permissions`, `container hardening`, `network exposure`, `retry safety`, `mcp security`, `core dump`, `RLIMIT_CORE`, `crash-time key exposure`
+`security`, `private key`, `account key isolation`, `atomic writes`, `tls verification`, `ACME_INSECURE`, `credential handling`, `file permissions`, `container hardening`, `network exposure`, `retry safety`, `core dump`, `RLIMIT_CORE`, `crash-time key exposure`
 [negative keywords / not-this-doc]
 async, concurrency, parallel, checkpoint, nonce, stateful, planner, LLM, CI, MCP, revoke, configuration, storage, atomic, filesystem, docker, container, test, coverage, audit, performance, optimization, operator
 
@@ -41,9 +41,8 @@ async, concurrency, parallel, checkpoint, nonce, stateful, planner, LLM, CI, MCP
 9. [Docker and Container Security](#9-docker-and-container-security)
 10. [Network Exposure](#10-network-exposure)
 11. [Resilience and Retry Safety](#11-resilience-and-retry-safety)
-12. [MCP Server Security Controls](#12-mcp-server-security-controls)
-13. [Known Constraints and Hardening Recommendations](#13-known-constraints-and-hardening-recommendations)
-14. [Summary Table](#14-summary-table)
+12. [Known Constraints and Hardening Recommendations](#12-known-constraints-and-hardening-recommendations)
+13. [Summary Table](#13-summary-table)
 
 ---
 
@@ -141,15 +140,11 @@ def suppress_core_dumps() -> None:
 ```
 
 This covers every CLI subcommand (`--once`, `--schedule`, `--revoke-cert`,
-`--generate-test-cert`, `--tui`) since it runs once at process startup rather
+`--generate-test-cert`) since it runs once at process startup rather
 than per-subcommand. It fails open (logs a warning, continues) rather than
 crashing the CLI if the host's hard limit cannot be lowered — consistent with
-[§13](#13-known-constraints-and-hardening-recommendations)'s general posture of
+[§12](#12-known-constraints-and-hardening-recommendations)'s general posture of
 defense-in-depth controls that degrade gracefully rather than block operation.
-
-**mcp_server.py is a separate long-lived process** with its own startup path and
-does not yet call this helper — tracked as a follow-up (task:62845f14, not yet
-implemented as of this writing).
 
 **Threat addressed:** Post-crash forensic exposure of private key material via
 an on-disk core dump, e.g. from an unhandled exception, OOM kill, or signal
@@ -194,8 +189,7 @@ The key defaults:
   verification outright, and additionally silences urllib3's
   InsecureRequestWarning so the disabled state is not merely noisy. Because the
   comment alone is weak protection, `config.py`'s `log_resolved_settings` logs a
-  WARNING naming the directory URL on every startup where it is true, and
-  `mcp_server.py`'s health check reports it as a warning. It is documented as
+  WARNING naming the directory URL on every startup where it is true. It is documented as
   *never use in production* in `config.py`, `.env.example` and
   [CONFIGURATION.md](CONFIGURATION.md).
 - `CA_PROVIDER` defaults to `letsencrypt_staging` so a config that sets nothing
@@ -489,64 +483,7 @@ certificate records give the same queue.
 
 ---
 
-## 12. MCP Server Security Controls
-
-The MCP server in [mcp_server.py](../mcp_server.py) exposes operational tools for
-renewal, status, and test certificate generation. It does not expose revocation. Security controls are
-enforced at MCP entrypoints before graph execution.
-
-### Input validation and allowlisting
-
-All CA-related MCP inputs are validated in `_resolve_ca_inputs()`:
-
-| Control | Enforcement | Threat addressed |
-|---|---|---|
-| CA input mode restriction | `ca_input_mode` must be `config` or `custom` | Invalid modes and ambiguous execution paths |
-| Provider allowlist | `ca_provider` must be one of known providers | Arbitrary provider injection |
-| Directory URL scheme check | `acme_directory_url` must begin with `http://` or `https://` | Non-network URI abuse (e.g., `file://`) |
-
-**Irreversible and CA-redirecting actions are not offered to MCP clients.**
-Revocation cannot be undone and an LLM client is not an authority to decide it,
-so there is no MCP revocation tool; revocation is a human-run CLI
-(`--revoke-cert`) or the plan/approve/run manifest flow. Test-certificate
-generation is likewise CLI-only (`--generate-test-cert`): it publishes into the
-live cert store. Tools that write
-(`renew_once`) take no CA override and always use the configured directory;
-only `health`, which has no side effects, accepts `ca_input_mode="custom"`.
-`tests/test_mcp_server_security.py::TestIrreversibleActionsNotExposed` fails if
-a revoke or `generate_test_cert` tool is registered or a write tool gains a CA parameter.
-
-These controls are covered by
-[tests/test_mcp_server_security.py](../tests/test_mcp_server_security.py).
-
-### Side-effect serialization policy
-
-Mutating tools are serialized with a process-wide async lock via
-`_operation_lock(required=True)`:
-
-- `health`
-- `renew_once`
-
-Read-only tools explicitly do not acquire serialization (`required=False`):
-
-- `expiring_in_30_days`
-- `domain_status`
-
-This reduces race conditions around shared settings and filesystem state while
-allowing concurrent read-only requests.
-
-Lock behavior is validated in
-[tests/test_mcp_server_locking.py](../tests/test_mcp_server_locking.py).
-
-### Failure containment
-
-Tool entrypoints catch exceptions and return structured failure payloads (for
-example, `{"status": "failed", "error": "..."}`) instead of propagating
-tracebacks to MCP clients.
-
----
-
-## 13. Known Constraints and Hardening Recommendations
+## 12. Known Constraints and Hardening Recommendations
 
 | Area | Current state | Recommended hardening |
 |---|---|---|
@@ -560,7 +497,7 @@ tracebacks to MCP clients.
 
 ---
 
-## 14. Summary Table
+## 13. Summary Table
 
 | Security aspect | Mechanism | Location |
 |---|---|---|
@@ -583,7 +520,3 @@ tracebacks to MCP clients.
 | Exponential backoff scheduling | error_handler calculates `retry_not_before` timestamp; caps at 300 s | [agent/nodes/error_handler.py](../agent/nodes/error_handler.py) |
 | Scheduled backoff enforcement | retry_scheduler node sleeps until `retry_not_before` arrives before retry | [agent/nodes/retry_scheduler.py](../agent/nodes/retry_scheduler.py) |
 | Domain failure isolation | One failed domain does not block others | [agent/graph.py](../agent/graph.py) |
-| MCP CA input hardening | `ca_input_mode`/`ca_provider` allowlist + `http(s)` directory URL validation | [mcp_server.py](../mcp_server.py) |
-| MCP path traversal protection | Test-cert domain validation blocks separators and traversal patterns | [mcp_server.py](../mcp_server.py), [tests/test_mcp_server_security.py](../tests/test_mcp_server_security.py) |
-| MCP operation serialization | Process-wide async lock for mutating tools; read-only tools not serialized | [mcp_server.py](../mcp_server.py), [tests/test_mcp_server_locking.py](../tests/test_mcp_server_locking.py) |
-| MCP tool failure containment | Exceptions mapped to structured `status=failed` responses | [mcp_server.py](../mcp_server.py), [tests/test_mcp_server_security.py](../tests/test_mcp_server_security.py) |

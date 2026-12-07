@@ -39,7 +39,7 @@ Quick reference table of all supported features, test coverage, and configuratio
 |---------|--------|-----------|--------|---|---|
 | **Docker Runtime** | ✅ Production | [DOCKER.md](../DOCKER.md) | See docker-compose | ✅ Full | Standard + non-root variants |
 | **Docker Non-Root** | ✅ Production | [DOCKER_NONROOT.md](../DOCKER_NONROOT.md) | See dockerfile | ✅ Full | Hardened container image |
-| **MCP Server Mode** | ✅ Production | [MCP_SERVER.md](../MCP_SERVER.md) | See mcp config | ✅ Full | LLM-callable tools |
+| **MCP Server Mode** | ✅ Production | MCP_SERVER.md (removed) | See mcp config | ✅ Full | LLM-callable tools |
 | **Pebble Integration** | ✅ Testing | [PEBBLE_TESTING_SERVER.md](../PEBBLE_TESTING_SERVER.md) | Docker Compose | ✅ Full | Local ACME testing |
 
 ## LLM & Automation

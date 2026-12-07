@@ -146,7 +146,7 @@ Your wiki uses a **hub-based navigation model** with three main entry points (WI
    ## Deep Dives (Advanced Implementation Details)
 
    - HTTP-01 validation internals: [HTTP_01_VALIDATION_EXPLAINED.md](../HTTP_01_VALIDATION_EXPLAINED.md)
-   - MCP tool serialization rationale: [MCP_TOOL_SERIALIZATION.md](../MCP_TOOL_SERIALIZATION.md)
+   - MCP tool serialization rationale: MCP_TOOL_SERIALIZATION.md (removed)
    - Async scheduler design notes: [DESIGN_ASYNC_SCHEDULER_PLAN.md](DESIGN_ASYNC_SCHEDULER_PLAN.md)
    ```
 

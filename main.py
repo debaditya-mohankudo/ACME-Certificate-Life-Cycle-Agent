@@ -340,13 +340,12 @@ def run_scheduled(domains: list[str] | None = None) -> None:
 def list_domains_expiring_within(
     days: int,
     domains: list[str] | None = None,
-    settings: Any | None = None,
 ) -> list[str]:
     """Return domains whose current cert expires within `days` days."""
     import config
     from storage import filesystem as fs
 
-    effective_settings = settings or config.settings
+    effective_settings = config.settings
 
     effective_domains = domains or effective_settings.MANAGED_DOMAINS
     if not effective_domains:
@@ -612,11 +611,6 @@ Exit codes (--once and --revoke-cert):
         help="Run on the configured daily schedule (SCHEDULE_TIME in .env)",
     )
     actions.add_argument(
-        "--tui",
-        action="store_true",
-        help="Launch the interactive terminal UI (requires: uv sync --extra tui)",
-    )
-    actions.add_argument(
         "--revoke-cert",
         nargs="+",
         metavar="DOMAIN",
@@ -739,7 +733,6 @@ Exit codes (--once and --revoke-cert):
         return (
             parsed_args.once
             or parsed_args.schedule
-            or parsed_args.tui
             or parsed_args.revoke_cert
             or bool(parsed_args.plan_revocation)
             or bool(parsed_args.approve_revocation)
@@ -855,19 +848,6 @@ Exit codes (--once and --revoke-cert):
         """Handler: run on a recurring daily schedule."""
         run_scheduled(domains=args.domains)
 
-    def cmd_tui() -> None:
-        """Handler: launch the interactive terminal UI."""
-        try:
-            from tui.app import AcmeTuiApp
-        except ImportError as exc:
-            log.error(
-                "The TUI requires the 'tui' extra. Install it with: "
-                "uv sync --extra tui (%s)",
-                exc,
-            )
-            sys.exit(1)
-        AcmeTuiApp().run()
-
     # ── Registry: maps CLI action to handler function ────────────────────────
     command_registry: dict[str, tuple[bool, Callable[[], None]]] = {
         "domain_status": (bool(args.domain_status), cmd_domain_status),
@@ -884,7 +864,6 @@ Exit codes (--once and --revoke-cert):
         "run_revocations": (args.run_revocations, cmd_run_revocations),
         "once": (args.once, cmd_once),
         "schedule": (args.schedule, cmd_schedule),
-        "tui": (args.tui, cmd_tui),
     }
     
     # ── Execute first matching command ────────────────────────────────────────

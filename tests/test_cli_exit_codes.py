@@ -127,20 +127,6 @@ def test_run_once_returns_state_with_failed_domains(monkeypatch, tmp_path):
     assert main.run_once(settings=_fake_settings(tmp_path)) is final_state
 
 
-def test_mcp_renew_once_keeps_state_on_failed_domains(monkeypatch, tmp_path):
-    """The MCP path turns SystemExit into RuntimeError; a failed domain must not reach it."""
-    import agent.graph
-    import mcp_server
-
-    final_state = {"completed_renewals": [], "failed_renewals": ["a.example.com"]}
-    monkeypatch.setattr(agent.graph, "build_graph", _fake_graph_returning(final_state))
-
-    result = mcp_server._run_renew_once(
-        domains=["a.example.com"], settings=_fake_settings(tmp_path)
-    )
-    assert result["failed_renewals"] == ["a.example.com"]
-
-
 def _run_cli_revoke(monkeypatch, final_state: dict) -> None:
     monkeypatch.setattr(main, "apply_runtime_settings_overrides", lambda **_: None)
     monkeypatch.setattr(main, "run_revocation", lambda **_: final_state)

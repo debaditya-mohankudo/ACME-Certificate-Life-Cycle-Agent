@@ -19,6 +19,9 @@ challenge failed** when the agent's own `error_handler` node reports a failure �
 that diagnosis is the actual value of this skill; the intake step is just getting
 there fast.
 
+`python main.py --help` is the reference for flags and exit codes; if it
+disagrees with this file, it wins.
+
 ## 1. Collect inputs (plain English, one question at a time)
 
 Ask only what's needed — don't dump ACME jargon on the user.
@@ -85,21 +88,21 @@ ACME error. That classification alone isn't enough for a non-technical user —
 run active diagnosis based on which challenge type was used, matched against the
 failed domain(s) from the run's JSONL log / final state.
 
-This logic is implemented in `diagnostics.py` (also used by the TUI's failure
-panel — see `tui/` — so both stay in sync). Prefer calling it directly over
-running the dig/curl commands by hand:
+Run the checks below directly, with `dig` and `curl`.
 
-```bash
-python -c "
-from diagnostics import diagnose
-r = diagnose(error_text='<the ACME error text from the run>', domain='<domain>',
-              challenge_mode='<standalone|webroot|dns>', token='<token, HTTP-01 only>')
-print(r.summary)
-"
-```
+### Errors the CA names (`urn:ietf:params:acme:error:<type>`)
 
-The sections below document what that function does, for reference / manual
-diagnosis if `diagnostics.py` needs to be bypassed for some reason:
+Check this first: some of these need no network check. This is explanation only
+and never changes what `error_handler` retries.
+
+| Type | Meaning and next step |
+|---|---|
+| `rejectedIdentifier` | The CA refuses this name by policy (reserved names such as `example.com`, a denylisted domain, an unsupported TLD). Retrying will not help: use a domain you control. |
+| `malformed` | The request itself was rejected, which points at a client bug and not DNS or networking. Read the error detail for the field; do not retry blindly. |
+| `rateLimited` | The CA's issuance limit was hit. Wait for the window to reset; test with `letsencrypt_staging`. |
+| `caa` | A CAA record allows a different CA. Check `dig CAA <domain>`, then add this CA or switch `CA_PROVIDER`. |
+| `connection` | The CA could not reach the server. Run the HTTP-01 or DNS-01 checks below. |
+| `dns` | The CA could not resolve a needed record (A/AAAA for HTTP-01, TXT for DNS-01). Confirm it with `dig`. |
 
 ### HTTP-01 (`standalone` or `webroot` mode)
 

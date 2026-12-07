@@ -55,7 +55,7 @@ Replace empty section with:
 
 ### Advanced Features
 
-- Model Inference via MCP: [MCP_SERVER.md](../MCP_SERVER.md)
+- Model Inference via MCP: MCP_SERVER.md (removed)
 ```
 
 **Time**: 15 min
@@ -120,7 +120,7 @@ Create new file `doc/FEATURE_MATRIX.md`:
 | Checkpoint/Resume | ✅ Production | [CHECKPOINT_TESTS.md](CHECKPOINT_TESTS.md) | `--checkpoint` flag | ✅ Full | Via LangGraph MemorySaver |
 | Scheduled Renewal | ✅ Production | [USAGE.md](../USAGE.md) | `python main.py --schedule` | ✅ Full | Daily loop, configurable interval |
 | Docker Runtime | ✅ Production | [DOCKER.md](../DOCKER.md) | See docker-compose | ✅ Full | Hardened non-root image available |
-| MCP Server Mode | ✅ Production | [MCP_SERVER.md](../MCP_SERVER.md) | See MCP config | ✅ Full | LLM-callable tools |
+| MCP Server Mode | ✅ Production | MCP_SERVER.md (removed) | See MCP config | ✅ Full | LLM-callable tools |
 | Per-Run Logging (UUID) | 🔶 Proposed | [LOGGER_IMPLEMENTATION_PLAN.md](LOGGER_IMPLEMENTATION_PLAN.md) | Not yet implemented | ❌ None | See implementation plan |
 
 ## Legend

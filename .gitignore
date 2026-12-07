@@ -45,7 +45,7 @@ Thumbs.db
 *.log
 logs/
 
-# TUI saved run/revoke logs (RunScreen/RevokeScreen's F3 "Save Log" action)
+# Local run logs (including those left by the removed terminal UI)
 run-log-*.txt
 revoke-log-*.txt
 

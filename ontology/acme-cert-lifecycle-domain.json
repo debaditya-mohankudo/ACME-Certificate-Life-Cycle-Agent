@@ -8,7 +8,7 @@
     "ACME Protocol Flow": "RFC 8555 vocabulary: accounts, orders, authorizations, challenges, finalization. The wire-level exchange with the certificate authority, independent of how the agent decides to trigger it.",
     "Agent Orchestration": "The LangGraph machinery that drives ACME Protocol Flow to completion: shared state, node callables, routers, and the two compiled graphs (renewal, revocation).",
     "Certificate Lifecycle Management": "What happens to a certificate once key material exists: on-disk storage layout, expiry scanning, renewal planning/prioritisation, and revocation -- the concerns that exist apart from the protocol exchange that produced the certificate.",
-    "Configuration": "Settings resolution: which CA provider and directory URL apply, and how operator input (env vars, CLI overrides, MCP call-scoped overrides) is validated and merged.",
+    "Configuration": "Settings resolution: which CA provider and directory URL apply, and how operator input (env vars, CLI overrides) is validated and merged.",
     "Compliance and Regulation": "The project's conformance surface: which RFCs it implements and to which clauses, where it deliberately chooses strictness, and what is out of scope. Cuts across ACME Protocol Flow and Certificate Lifecycle Management -- the spec obligations those contexts must meet, named separately from the code that meets them. doc/design/RFC_COMPLIANCE.md is the per-clause map; the section numbers cited throughout the other terms and in concept_store resolve against the RFCs collected here."
   },
   "terms": {
@@ -94,7 +94,7 @@
     },
     "Settings": {
       "bounded_context": "Configuration",
-      "definition": "The single pydantic settings class, instantiated once as the config.settings singleton: CA_PROVIDER, ACME_DIRECTORY_URL resolution, MANAGED_DOMAINS, EAB credentials, challenge, and storage fields. Validated at construction, so a bad combination fails before any network call; CLI and MCP overrides build a new instance rather than mutating fields.",
+      "definition": "The single pydantic settings class, instantiated once as the config.settings singleton: CA_PROVIDER, ACME_DIRECTORY_URL resolution, MANAGED_DOMAINS, EAB credentials, challenge, and storage fields. Validated at construction, so a bad combination fails before any network call; CLI overrides build a new instance rather than mutating fields.",
       "evidence": "config.py:Settings"
     },
     "AcmeAccountKey": {

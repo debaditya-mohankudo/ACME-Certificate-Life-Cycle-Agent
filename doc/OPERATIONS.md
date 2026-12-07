@@ -57,13 +57,12 @@ Setup: [HTTP_CHALLENGE_CONFIGURATION.md](HTTP_CHALLENGE_CONFIGURATION.md). Short
 [USAGE.md](USAGE.md#revocation-reason-codes-rfc-5280); behaviour in
 [REVOCATION_IMPLEMENTATION.md](REVOCATION_IMPLEMENTATION.md).
 
-## Docker, Pebble and MCP
+## Docker and Pebble
 
 | Topic | Doc |
 |---|---|
 | Running in Docker | [DOCKER.md](DOCKER.md), [DOCKER_NONROOT.md](DOCKER_NONROOT.md) |
 | Local ACME test server | [PEBBLE_TESTING_SERVER.md](PEBBLE_TESTING_SERVER.md) |
-| MCP server | [MCP_SERVER.md](MCP_SERVER.md), [MCP_IMPLEMENTATION_DETAILS.md](MCP_IMPLEMENTATION_DETAILS.md), [MCP_TOOL_SERIALIZATION.md](MCP_TOOL_SERIALIZATION.md) |
 | Let's Encrypt specifics | [LETS_ENCRYPT.md](LETS_ENCRYPT.md) |
 | Dependencies | [DEPENDENCIES.md](DEPENDENCIES.md) |
 
