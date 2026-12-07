@@ -20,10 +20,12 @@ from datetime import datetime, timezone
 
 import certifi
 from cryptography import x509
-from cryptography.hazmat.primitives.asymmetric import ec, rsa
+from cryptography.exceptions import UnsupportedAlgorithm
+from cryptography.hazmat.primitives.asymmetric import ec, ed448, ed25519, rsa
 
 TIMEOUT = 10
 HSTS_MIN_AGE = 15552000  # 180 days
+STRONG_HASHES = {f"{family}{bits}" for family in ("sha", "sha3-") for bits in (256, 384, 512)}
 WORDS = {True: "accepted", False: "refused", None: "could not test"}
 NAME_RE = re.compile(
     r"^(?=.{1,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{0,61}[a-z0-9]$"
@@ -126,6 +128,38 @@ def untestable_families(suite_names):
     return [f for f, m in markers.items() if not any(m in n for n in suite_names)]
 
 
+def check_key(cert):
+    """PASS only for a key type with a rule here; anything else is SKIP."""
+    try:
+        key = cert.public_key()
+    except (UnsupportedAlgorithm, ValueError) as exc:
+        return ("SKIP", "key", f"not assessed: {exc}")
+    if isinstance(key, rsa.RSAPublicKey):
+        return ("PASS" if key.key_size >= 2048 else "FAIL", "key", f"RSA {key.key_size}")
+    if isinstance(key, ec.EllipticCurvePublicKey):
+        return ("PASS" if key.key_size >= 256 else "FAIL", "key", f"EC {key.curve.name}")
+    if isinstance(key, (ed25519.Ed25519PublicKey, ed448.Ed448PublicKey)):
+        return ("PASS", "key", type(key).__name__)
+    return ("SKIP", "key", f"not assessed: {type(key).__name__}")
+
+
+def check_signature(cert):
+    """FAIL for MD5/SHA-1, PASS for the listed algorithms, otherwise SKIP."""
+    oid = cert.signature_algorithm_oid
+    try:
+        algo = cert.signature_hash_algorithm
+    except UnsupportedAlgorithm:
+        return ("SKIP", "signature", f"not assessed: OID {oid.dotted_string}")
+    if algo is None:
+        known = oid in (x509.SignatureAlgorithmOID.ED25519, x509.SignatureAlgorithmOID.ED448)
+        name = "intrinsic" if known else f"OID {oid.dotted_string}"
+    else:
+        name, known = algo.name, algo.name in STRONG_HASHES
+    if name in ("md5", "sha1"):
+        return ("FAIL", "signature", name)
+    return ("PASS", "signature", name) if known else ("SKIP", "signature", f"not assessed: {name}")
+
+
 def check_cert(der, now):
     cert = x509.load_der_x509_certificate(der)
     start, end = cert.not_valid_before_utc, cert.not_valid_after_utc
@@ -139,17 +173,7 @@ def check_cert(der, now):
     out = [(status, "expiry", f"{left.days} days left (notAfter {end:%Y-%m-%d}, "
                               f"lifetime {(end - start).days} days)")]
 
-    key = cert.public_key()
-    if isinstance(key, rsa.RSAPublicKey):
-        out.append(("PASS" if key.key_size >= 2048 else "FAIL", "key", f"RSA {key.key_size}"))
-    elif isinstance(key, ec.EllipticCurvePublicKey):
-        out.append(("PASS" if key.key_size >= 256 else "FAIL", "key", f"EC {key.curve.name}"))
-    else:
-        out.append(("PASS", "key", type(key).__name__))
-
-    algo = cert.signature_hash_algorithm
-    algo_name = algo.name if algo else "intrinsic"
-    out.append(("FAIL" if algo_name in ("md5", "sha1") else "PASS", "signature", algo_name))
+    out += [check_key(cert), check_signature(cert)]
     out.append(("INFO", "issuer", cert.issuer.rfc4514_string()))
     return out
 

@@ -23,6 +23,13 @@ findings by judgment, and do not change the server, the cert store or any key.
 Exit codes: `0` no FAIL, `1` at least one FAIL, `2` target refused (not a
 public name) or unreachable — nothing was assessed.
 
+## Key and signature
+
+PASS only for listed types: keys RSA 2048+, EC 256+, Ed25519, Ed448; signatures
+SHA-2 or SHA-3 (256 bits or more), Ed25519, Ed448. Smaller RSA or EC keys and
+MD5 or SHA-1 signatures FAIL. Anything else (DSA, ML-DSA, SHA-224, ...) is SKIP:
+not assessed, which does not mean safe.
+
 ## Post-quantum
 
 NSA advisory PP-26-4956, "Immediate Actions to Push Toward Post-Quantum"

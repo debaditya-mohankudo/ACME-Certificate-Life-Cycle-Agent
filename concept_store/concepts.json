@@ -1001,6 +1001,33 @@
         "atomic-write-tmp-fsync-rename",
         "domain-privkey-never-in-state"
       ]
+    },
+    "tls-hygiene-check": {
+      "confidence": 0.8,
+      "contracts": [
+        "Exit 0 means no FAIL, 1 at least one FAIL, 2 target refused or unreachable.",
+        "A name that resolves to any non-public address is refused before connecting."
+      ],
+      "created_at": "2026-12-07T22:33:18.811253+00:00",
+      "description": "Read-only TLS configuration check of one public server name; verdicts are fixed rules.",
+      "evidence": [
+        ".claude/skills/tls-hygiene/check.py:resolve_public",
+        ".claude/skills/tls-hygiene/check.py:check_cert",
+        ".claude/skills/tls-hygiene/check.py:check_post_quantum",
+        "tests/test_tls_hygiene.py:test_untested_group_is_never_reported_as_missing",
+        ".claude/skills/tls-hygiene/check.py:check_key",
+        ".claude/skills/tls-hygiene/check.py:check_signature",
+        "tests/test_tls_hygiene.py:test_only_listed_key_and_signature_types_pass"
+      ],
+      "invariants": [
+        "A protocol, cipher or group probe that could not run is SKIP, never PASS.",
+        "CNSA 2.0 rows are INFO and carry no verdict.",
+        "A key or signature type with no rule in check_key / check_signature is SKIP, never PASS."
+      ],
+      "last_validated": "2026-12-07T22:35:49.208745+00:00",
+      "module": ".claude/skills/tls-hygiene/check.py",
+      "name": "tls-hygiene-check",
+      "related": []
     }
   },
   "meta": {
@@ -1008,6 +1035,6 @@
     "extracted_at": "2026-07-04T03:55:16.785719+00:00",
     "last_reviewed": "2026-07-14T23:01:26.831965+00:00",
     "note": "validated at 537226e0c7be97d19517385e35523d0b6158c5c4; deep-corrected evidence for config.py/main.py/scanner.py/storage.py-derived concepts (drifted line ranges from AcmeConfig/SpiffeConfig split + CLI additions), fast-path bumped last_validated for concepts whose module had zero commits since prior extraction commit 4d79b09a1a0699e9807113c883511f6001034b73",
-    "updated_at": "2026-12-07T22:16:32.230372+00:00"
+    "updated_at": "2026-12-07T22:35:49.208897+00:00"
   }
 }
