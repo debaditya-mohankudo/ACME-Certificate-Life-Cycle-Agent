@@ -7,7 +7,7 @@ If the scheduled time hasn't arrived yet, it waits (synchronously for now).
 Flow (renewal graph):
   error_handler (deterministic: retry/skip/abort)
     → retry_scheduler (applies backoff)
-      → pick_next_domain (loop for retry)
+      → order_initializer (loop for retry, same domain)
 
 Flow (revocation graph, agent/revocation_graph.py):
   cert_revoker (deterministic: retry/fail, classifies transient vs. fatal)
@@ -23,7 +23,7 @@ Design rationale:
   - Testable in isolation
   - Future: can be converted to async (await asyncio.sleep)
 
-See: ASYNC_SCHEDULER_IMPLEMENTATION_PLAN.md
+See: doc/DESIGN_ASYNC_SCHEDULER_PLAN.md
 """
 from __future__ import annotations
 

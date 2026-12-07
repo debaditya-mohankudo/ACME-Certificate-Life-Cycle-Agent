@@ -68,8 +68,13 @@ def retry_scheduler(state: AgentState) -> dict:
 
 ```python
 # From agent/graph.py
-builder.add_edge("error_handler", "retry_scheduler")
-builder.add_edge("retry_scheduler", "pick_next_domain")  # On retry action
+builder.add_conditional_edges("error_handler", error_action_router, {
+    "retry": "retry_scheduler",
+    "next_domain": "pick_next_domain",   # skip, more domains pending
+    "all_done": "summary_reporter",      # skip, nothing left
+    "abort": "summary_reporter",
+})
+builder.add_edge("retry_scheduler", "order_initializer")  # retry the SAME domain
 ```
 
 **Flow:**
@@ -78,7 +83,8 @@ error_handler (decides action, schedules time)
   ↓
 retry_scheduler (enforces backoff delay)
   ↓
-pick_next_domain (loops back to retry)
+order_initializer (re-orders the same domain; never via pick_next_domain,
+                   which would advance to the next domain — task:0b35f55f)
 ```
 
 ---
@@ -313,7 +319,7 @@ storage (save cert/key)
 error_handler (LLM: retry/skip/abort)
   ├─ [retry] → retry_scheduler (wait until retry_not_before)
   │             ↓
-  │             pick_next_domain (loop back)
+  │             order_initializer (same domain)
   │
   └─ [skip/abort] → reporter (summary)
 ```

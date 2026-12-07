@@ -22,10 +22,13 @@ ACME mode topology:
     → order_initializer
     → challenge_setup
     → challenge_verifier
-    → [conditional: challenge_failed → error_handler (LLM)]
-         error_handler → [conditional: retry → retry_scheduler → pick_next_domain (reset)]
-                                        skip  → pick_next_domain
-                                        abort → summary_reporter
+    → [conditional: challenge_failed → error_handler]
+         error_handler → [conditional: retry       → retry_scheduler → order_initializer
+                                                     (SAME domain; pick_next_domain would
+                                                      pop the next one and reset retry_count)
+                                        next_domain → pick_next_domain   (skip, more pending)
+                                        all_done    → summary_reporter   (skip, queue empty)
+                                        abort       → summary_reporter]
     → csr_generator
     → order_finalizer
     → cert_downloader
@@ -161,20 +164,27 @@ def _build_acme_graph(builder: StateGraph) -> None:
         },
     )
 
-    # Error handler routing
-    # NOTE: On retry, route through retry_scheduler to apply backoff before retrying
+    # Error handler routing. error_handler owns the retry bound and records a
+    # skipped/aborted domain in failed_renewals; the router only follows it.
+    # A skip makes the same next_domain/all_done decision domain_loop_router
+    # makes after a store: routing a skip of the LAST domain to
+    # pick_next_domain would no-op on the empty queue and re-order the same
+    # domain forever.
     builder.add_conditional_edges(
         "error_handler",
         error_action_router,
         {
-            "retry": "retry_scheduler",       # Apply backoff via scheduler
-            "skip_domain": "pick_next_domain", # skip pops next domain (no wait)
+            "retry": "retry_scheduler",         # Apply backoff via scheduler
+            "next_domain": "pick_next_domain",  # skip, more domains pending
+            "all_done": "summary_reporter",     # skip, nothing left
             "abort": "summary_reporter",
         },
     )
 
-    # Retry scheduler → pick_next_domain (loop for retry)
-    builder.add_edge("retry_scheduler", "pick_next_domain")
+    # Retry scheduler → order_initializer: a retry re-orders the SAME domain.
+    # Never via pick_next_domain, which would advance to the next domain and
+    # reset retry_count (the revocation graph's retry edge has the same shape).
+    builder.add_edge("retry_scheduler", "order_initializer")
 
     builder.add_edge("summary_reporter", END)
 

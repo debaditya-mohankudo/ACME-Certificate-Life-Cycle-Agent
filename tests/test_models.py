@@ -191,9 +191,13 @@ class TestStateModelMatchesGraph:
         assert not invented, f"state model invents transitions: {invented}"
 
     def test_backoff_edge_is_not_collapsed(self, lifecycle):
-        """Retry routes through the scheduler; skip goes straight back. Merging
-        them would silently drop the backoff, and both edges look alike."""
+        """Retry routes through the scheduler back to the SAME domain's order;
+        skip goes straight to the next domain. Merging them would silently drop
+        the backoff, and a retry via pickNextDomain would advance to the next
+        domain and reset retry_count (task:0b35f55f)."""
         modelled = set(TRANSITION.findall(lifecycle))
         assert ("errorHandler", "retryScheduler") in modelled
-        assert ("retryScheduler", "pickNextDomain") in modelled
+        assert ("retryScheduler", "orderInitializer") in modelled
+        assert ("retryScheduler", "pickNextDomain") not in modelled
         assert ("errorHandler", "pickNextDomain") in modelled
+        assert ("errorHandler", "summaryReporter") in modelled

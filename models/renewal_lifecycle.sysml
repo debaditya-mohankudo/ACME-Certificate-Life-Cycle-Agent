@@ -6,22 +6,27 @@ package RenewalLifecycle {
          * agent/graph.py:build_graph. Where the code routes conditionally, the
          * branch names here are the code's own route keys — renewalsNeeded,
          * noRenewals, challengeOk, challengeFailed, nextDomain, allDone, retry,
-         * skipDomain, abort — so a reader can match the model to the routing
-         * functions without guessing.
+         * abort — so a reader can match the model to the routing functions
+         * without guessing. errorHandler reuses nextDomain/allDone for a skip,
+         * modelled as skipToNextDomain and skipAllDone.
          *
          * Read the shape rather than the node list: this is a LOOP over
          * domains with a single funnel out. pickNextDomain is re-entered from
-         * three distinct places — a successful store, a skipped domain, and a
-         * scheduled retry — and every terminal path, success or failure,
+         * two places — a successful store and a skipped domain with more
+         * pending — and every terminal path, success or failure,
          * converges on summaryReporter before END. Nothing exits the machine
          * early, which is what makes a run always produce a report.
          *
-         * THE RETRY EDGE IS THE SUBTLE ONE. errorHandler never returns
-         * straight to pickNextDomain on a retry decision; it routes through
-         * retryScheduler first, so backoff is applied by a node in the graph
-         * rather than by a sleep buried in business logic. skipDomain, by
-         * contrast, goes directly back with no wait. Collapsing those two into
-         * one edge would silently remove the backoff.
+         * THE RETRY EDGE IS THE SUBTLE ONE. A retry routes errorHandler ->
+         * retryScheduler -> orderInitializer: backoff is applied by a node in
+         * the graph rather than by a sleep buried in business logic, and the
+         * SAME domain is re-ordered. It must never go through pickNextDomain,
+         * which pops the next domain and resets retry_count — that once made a
+         * failing domain vanish unrecorded (task:0b35f55f). A skip, by
+         * contrast, makes the same nextDomain/allDone decision a successful
+         * store makes, with no wait. It must not go to pickNextDomain
+         * unconditionally either: on an empty queue pickNextDomain is a no-op
+         * and the same domain would be re-ordered forever.
          *
          * Not modelled: the SPIFFE variant built by the same module. It shares
          * the entry and terminus but replaces the whole middle, and drawing
@@ -33,8 +38,9 @@ package RenewalLifecycle {
     state def RenewalLifecycle {
         doc /* One run of the renewal agent, from scan to report. A loop over
              * domains with a single funnel out: pickNextDomain is re-entered
-             * from a successful store, a skipped domain, and a scheduled
-             * retry, and every path — success, skip, abort — converges on
+             * from a successful store or a skipped domain with more pending;
+             * a scheduled retry re-enters orderInitializer for the same
+             * domain; and every path — success, skip, abort — converges on
              * summaryReporter before END. */
 
         entry;
@@ -114,16 +120,20 @@ package RenewalLifecycle {
             first errorHandler
             then retryScheduler;
 
-        transition skipDomain
+        transition skipToNextDomain
             first errorHandler
             then pickNextDomain;
+
+        transition skipAllDone
+            first errorHandler
+            then summaryReporter;
 
         transition abort
             first errorHandler
             then summaryReporter;
 
-        transition retrySchedulerToPickDomain
+        transition retrySchedulerToOrder
             first retryScheduler
-            then pickNextDomain;
+            then orderInitializer;
     }
 }

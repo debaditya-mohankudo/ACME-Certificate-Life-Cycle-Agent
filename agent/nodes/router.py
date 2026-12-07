@@ -121,30 +121,37 @@ def error_action_router(state: AgentState) -> str:
     JSON-encoded text — error_handler.py's error_analysis is human-readable
     prose, never machine-parseable, so this router must never re-parse it).
 
-    Returns: "retry" | "skip_domain" | "abort"
+    error_handler is the single owner of the retry bound: it has already
+    compared retry_count to max_retries and recorded the outcome (retry_count
+    incremented, or the domain appended to failed_renewals). This router
+    therefore never second-guesses a "retry" — re-gating it here once let the
+    handler's last retry become a skip that no node recorded as failed.
+
+    On skip (or a missing/unrecognized action, treated as skip) it inlines
+    domain_loop_router's decision rather than routing to pick_next_domain:
+    if the failed domain was the last one pending, pick_next_domain would
+    no-op on an empty queue and order_initializer would re-order the same
+    domain forever (the same trap spiffe_attestation_router avoids).
+
+    Returns: "retry" | "next_domain" | "all_done" | "abort"
     """
     action = state.get("error_action")
     domain = state.get("current_domain", "unknown")
 
-    if action not in ("retry", "skip", "abort"):
-        logger.warning(
-            "error_action_router: missing or unrecognized error_action=%r for %s — defaulting to skip_domain",
-            action, domain,
+    if action == "retry":
+        logger.info(
+            "error_action_router: RETRY for %s (%d/%d)",
+            domain, state.get("retry_count", 0), state.get("max_retries", 3),
         )
-        return "skip_domain"
-
-    retry_count = state.get("retry_count", 0)
-    max_retries = state.get("max_retries", 3)
-
-    if action == "retry" and retry_count < max_retries:
-        logger.info("error_action_router: RETRY for %s (%d/%d)", domain, retry_count, max_retries)
         return "retry"
-    elif action == "abort":
+    if action == "abort":
         logger.info("error_action_router: ABORT for %s", domain)
         return "abort"
-    else:
-        logger.info(
-            "error_action_router: SKIP for %s (action=%s, retry_count=%d/%d)",
-            domain, action, retry_count, max_retries,
+    if action != "skip":
+        logger.warning(
+            "error_action_router: missing or unrecognized error_action=%r for %s — treating as skip",
+            action, domain,
         )
-        return "skip_domain"
+    else:
+        logger.info("error_action_router: SKIP for %s", domain)
+    return domain_loop_router(state)

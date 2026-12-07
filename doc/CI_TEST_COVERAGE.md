@@ -321,7 +321,7 @@ Pure routing functions in `agent/nodes/router.py`; no mocking needed.
 | `domain_loop_router` | 3 tests | Pending → "next_domain"; empty/missing → "all_done" |
 | `challenge_router` | 4 tests | `invalid` status → "challenge_failed"; any other status/absent order → "challenge_ok" |
 | `renewal_router` | 3 tests | Non-empty pending → "renewals_needed"; empty/missing → "no_renewals" |
-| `error_action_router` | 10 tests | retry under limit, retry at/over limit → skip, abort, skip, unknown action, bad JSON, empty string, missing key, default max_retries |
+| `error_action_router` | 10 tests | retry followed even at the limit (handler owns the bound), abort, skip → next_domain/all_done, unknown/missing action treated as skip, default max_retries; graph-level regression in `tests/test_retry_routing_graph.py` (task:0b35f55f) |
 
 ---
 

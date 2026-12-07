@@ -162,22 +162,17 @@ def test_error_action_router_retry_under_limit():
     assert error_action_router(state) == "retry"
 
 
-def test_error_action_router_retry_at_limit_falls_to_skip():
+def test_error_action_router_follows_handler_retry_at_limit():
+    """error_handler owns the bound and already incremented retry_count, so
+    retry_count == max_retries after its last retry is legitimate. The router
+    once re-gated it to skip_domain, and since the handler had taken the
+    retry branch the domain was never recorded in failed_renewals (task:0b35f55f)."""
     state = {
         "error_action": "retry",
         "retry_count": 3,
         "max_retries": 3,
     }
-    assert error_action_router(state) == "skip_domain"
-
-
-def test_error_action_router_retry_exceeds_limit_falls_to_skip():
-    state = {
-        "error_action": "retry",
-        "retry_count": 5,
-        "max_retries": 3,
-    }
-    assert error_action_router(state) == "skip_domain"
+    assert error_action_router(state) == "retry"
 
 
 def test_error_action_router_abort():
@@ -189,32 +184,46 @@ def test_error_action_router_abort():
     assert error_action_router(state) == "abort"
 
 
-def test_error_action_router_skip():
+def test_error_action_router_skip_last_domain_is_all_done():
+    """Skipping the last pending domain must end the loop, never route to
+    pick_next_domain (which no-ops on an empty queue) — task:0b35f55f."""
     state = {
         "error_action": "skip",
         "retry_count": 0,
         "max_retries": 3,
+        "pending_renewals": [],
     }
-    assert error_action_router(state) == "skip_domain"
+    assert error_action_router(state) == "all_done"
 
 
-def test_error_action_router_unknown_action_falls_to_skip():
+def test_error_action_router_skip_with_pending_is_next_domain():
+    state = {
+        "error_action": "skip",
+        "retry_count": 0,
+        "max_retries": 3,
+        "pending_renewals": ["b.example.com"],
+    }
+    assert error_action_router(state) == "next_domain"
+
+
+def test_error_action_router_unknown_action_treated_as_skip():
     state = {
         "error_action": "explode",
         "retry_count": 0,
         "max_retries": 3,
+        "pending_renewals": ["b.example.com"],
     }
-    assert error_action_router(state) == "skip_domain"
+    assert error_action_router(state) == "next_domain"
 
 
-def test_error_action_router_missing_action_defaults_skip():
+def test_error_action_router_missing_action_treated_as_skip():
     state = {"retry_count": 0, "max_retries": 3}
-    assert error_action_router(state) == "skip_domain"
+    assert error_action_router(state) == "all_done"
 
 
-def test_error_action_router_none_action_defaults_skip():
+def test_error_action_router_none_action_treated_as_skip():
     state = {"error_action": None, "retry_count": 0, "max_retries": 3}
-    assert error_action_router(state) == "skip_domain"
+    assert error_action_router(state) == "all_done"
 
 
 def test_error_action_router_uses_default_max_retries_when_missing():
@@ -274,7 +283,8 @@ def test_error_handler_output_routes_to_skip_after_max_retries():
     routed = error_action_router({**state, **result})
 
     assert result["error_action"] == "skip"
-    assert routed == "skip_domain"
+    assert routed == "all_done"
+    assert result["failed_renewals"] == ["api.example.com"]
 
 
 def test_error_handler_output_routes_to_abort_on_fatal_error():

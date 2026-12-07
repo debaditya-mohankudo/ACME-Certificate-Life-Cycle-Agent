@@ -51,16 +51,19 @@
         "error_handler must set error_action to one of 'retry'|'skip'|'abort' before this router runs"
       ],
       "created_at": "2026-07-03T22:48:21.992190+00:00",
-      "description": "error_action_router reads the plain state field error_action (set directly by error_handler, not JSON-parsed) to route to retry/skip_domain/abort, defaulting to skip_domain on missing/unrecognized values, and further gates 'retry' on retry_count < max_retries.",
+      "description": "error_action_router reads the plain state field error_action (set directly by error_handler, not JSON-parsed) and follows it without re-gating: retry -> retry_scheduler; abort -> summary_reporter; skip (or a missing/unrecognized value, treated as skip) inlines domain_loop_router's decision -> next_domain (pick_next_domain) or all_done (summary_reporter).",
       "evidence": [
         "agent/nodes/router.py:renewal_router",
-        "agent/nodes/router.py:error_action_router"
+        "agent/nodes/router.py:error_action_router",
+        "agent/nodes/router.py:domain_loop_router",
+        "tests/test_retry_routing_graph.py"
       ],
       "invariants": [
         "error_action must never be re-parsed from error_analysis prose",
-        "retry is only honored when retry_count < max_retries even if action=='retry'"
+        "error_handler is the single owner of the retry bound; the router never overrides a 'retry' (re-gating on retry_count < max_retries once turned the handler's last retry into a skip nobody recorded in failed_renewals, task:0b35f55f)",
+        "A skip never routes unconditionally to pick_next_domain: on an empty queue it no-ops and the same domain is re-ordered forever (task:0b35f55f); it returns all_done instead"
       ],
-      "last_validated": "2026-07-14T23:00:44.681391+00:00",
+      "last_validated": "2026-12-07T02:35:42.949788+00:00",
       "module": "agent/nodes/router.py",
       "name": "acme-error-routing-triad",
       "related": [
@@ -92,6 +95,31 @@
         "domain-privkey-never-in-state",
         "node-registry-class-instantiation-factory"
       ]
+    },
+    "atomic-write-tmp-fsync-rename": {
+      "confidence": 0.9,
+      "contracts": [
+        "atomic_write_text / atomic_write_bytes create path.parent (mkdir parents=True, exist_ok=True) if absent",
+        "callers never write cert-store files with open()/write_text() directly -- storage.filesystem._write is the only writer and it delegates here"
+      ],
+      "created_at": "2026-08-31T05:47:12.282476+00:00",
+      "description": "Every write into the certificate store goes through atomic_write_text / atomic_write_bytes: create a temp file (prefix .{name}. suffix .tmp) in the SAME directory as the target, write, flush, os.fsync the fd, then os.replace() onto the target -- an atomic rename on POSIX. A crash mid-write leaves the previous file fully intact; a half-written PEM is never visible to a reader. On any exception the temp file is unlinked and the error re-raised, so no .tmp debris survives a failure. The temp file must be in the same directory (not tempfile's default) because os.replace is only atomic within one filesystem. This is the code behind CLAUDE.md's 'write nothing halfway' principle. storage/filesystem.py:write_cert_files routes all five artefacts (cert.pem, chain.pem, fullchain.pem, privkey.pem, metadata.json) through the private _write wrapper, and chmods privkey.pem to 0o600 immediately after its atomic write.",
+      "evidence": [
+        "storage/atomic.py:atomic_write_text",
+        "storage/atomic.py:atomic_write_bytes",
+        "storage/filesystem.py:write_cert_files",
+        "storage/filesystem.py:_write"
+      ],
+      "invariants": [
+        "the temp file is created in path.parent, never the system temp dir -- os.replace is atomic only within a single filesystem",
+        "os.fsync is called on the fd before os.replace, so the rename never publishes data still sitting in the page cache",
+        "on any write error the temp file is os.unlink'd before the exception propagates -- a failed write leaves neither a partial target nor .tmp debris",
+        "atomicity is per-file, not per-cert: write_cert_files writes its five files through separate atomic_write calls, so a crash between them can leave a new cert.pem beside an old privkey.pem",
+        "privkey.pem is chmod'd 0o600 in write_cert_files right after _write returns -- there is a brief window where it exists at the mkstemp default mode"
+      ],
+      "last_validated": "2026-08-31T05:47:12.282476+00:00",
+      "module": "storage/atomic.py",
+      "name": "atomic-write-tmp-fsync-rename"
     },
     "authorization-already-valid-skip": {
       "confidence": 0.85,
@@ -472,9 +500,10 @@
       "invariants": [
         "Fatal error patterns always force action='abort' regardless of retry_count/max_retries",
         "Backoff delay is capped at 300 seconds",
-        "abort clears all pending_renewals and marks them failed, stopping the whole run"
+        "abort clears all pending_renewals and marks them failed, stopping the whole run",
+        "This node alone enforces the retry bound (retry while retry_count < max_retries, incrementing it), so a domain gets at most max_retries+1 newOrder attempts; every skip/abort records the domain in failed_renewals"
       ],
-      "last_validated": "2026-07-14T23:00:44.681391+00:00",
+      "last_validated": "2026-12-07T02:35:47.814192+00:00",
       "module": "agent/nodes/error_handler.py",
       "name": "error-handler-fatal-vs-retryable-classification",
       "related": [
@@ -530,6 +559,33 @@
         "node-registry-class-instantiation-factory",
         "agent-state-typed-schema"
       ]
+    },
+    "integration-tests-pebble-env-gated-ci-excluded": {
+      "confidence": 0.9,
+      "contracts": [
+        "_pebble_running() / _spire_running() probe reachability with a 1s timeout at import time, so collection stays fast even with no stub running",
+        "ACME_INSECURE=True is test-only -- it disables TLS verification against Pebble's self-signed CA and must never appear in a real config"
+      ],
+      "created_at": "2026-08-31T05:42:15.590165+00:00",
+      "description": "The Pebble/SPIRE integration tests drive the real compiled graph end-to-end against a local stub CA, but they are environment-gated and excluded from CI. requires_pebble / requires_spire are pytest.mark.skipif guards that probe a live socket at collection time (TCP localhost:14000 for Pebble; the Workload API Unix socket for SPIRE) with a 1s timeout -- an absent server means the test is skipped, never failed. CI (.github/workflows/tests.yml) runs `pytest -m \"not integration\"` under `-n auto`, so integration coverage is a local/manual gate only, never enforced by CI. The `integration` marker (pyproject.toml) also means 'run sequentially only': these tests share the process-wide config.settings singleton and one Pebble instance, so parallel execution would corrupt state. The pebble_settings / spire_settings fixtures swap the whole config.settings object (an AcmeConfig/SpiffeConfig pointed at the local stub, CA_PROVIDER='custom', ACME_INSECURE=True) and restore the original in teardown -- the same singleton-swap pattern as runtime-settings-override-singleton-swap and mcp-temporary-settings-override-contextmanager. Pebble runs with PEBBLE_VA_ALWAYS_VALID=1 so HTTP-01/DNS-01 challenges auto-approve without real DNS or port-80 access; the LLM planner is mocked (mock_llm_nodes patches llm.factory.init_chat_model) so no API key is needed.",
+      "evidence": [
+        "tests/conftest.py:requires_pebble",
+        "tests/conftest.py:pebble_settings",
+        "tests/conftest.py:_pebble_running",
+        "tests/conftest.py:spire_settings",
+        "tests/test_lifecycle_pebble.py:test_certificate_lifecycle",
+        "pyproject.toml",
+        ".github/workflows/tests.yml"
+      ],
+      "invariants": [
+        "every integration test carries pytestmark = pytest.mark.integration and a @requires_pebble or @requires_spire decorator -- an unguarded test hitting a live CA would fail the suite on any machine without the stub",
+        "CI runs `pytest -m \"not integration\"`; no integration test result is ever enforced by CI",
+        "integration-marked tests run sequentially, never under `-n auto` -- they share config.settings and a single Pebble instance",
+        "pebble_settings / spire_settings restore the original config.settings object in teardown; swapping settings without the fixture leaks the stub config into later tests"
+      ],
+      "last_validated": "2026-08-31T05:42:15.590165+00:00",
+      "module": "tests/conftest.py",
+      "name": "integration-tests-pebble-env-gated-ci-excluded"
     },
     "jsonl-structured-logging": {
       "confidence": 0.85,
@@ -784,18 +840,19 @@
     "retry-scheduler-backoff-gate": {
       "confidence": 0.8,
       "contracts": [
-        "pick_next_domain is only re-entered for a retry after the scheduled backoff has elapsed"
+        "In the renewal graph a retry re-enters order_initializer for the SAME domain only after the scheduled backoff has elapsed; it never goes through pick_next_domain, which would advance to the next domain and reset retry_count (task:0b35f55f)"
       ],
       "created_at": "2026-07-03T22:48:21.997278+00:00",
       "description": "RetrySchedulerNode synchronously sleeps until state['retry_not_before'] elapses before clearing it, decoupling error-decision (error_handler) from timing enforcement (retry_scheduler) in the graph.",
       "evidence": [
         "agent/nodes/retry_scheduler.py:RetrySchedulerNode.__call__",
-        "agent/nodes/retry_scheduler.py:RetrySchedulerNode.run"
+        "agent/nodes/retry_scheduler.py:RetrySchedulerNode.run",
+        "agent/graph.py:_build_acme_graph"
       ],
       "invariants": [
         "retry_not_before is always cleared to None after this node runs, whether or not a wait occurred"
       ],
-      "last_validated": "2026-07-14T23:00:44.681391+00:00",
+      "last_validated": "2026-12-07T02:35:45.656037+00:00",
       "module": "agent/nodes/retry_scheduler.py",
       "name": "retry-scheduler-backoff-gate",
       "related": [
@@ -936,58 +993,6 @@
         "graph-mode-branching-acme-vs-spiffe",
         "cert-issuance-mode-strict-exclusivity"
       ]
-    },
-    "integration-tests-pebble-env-gated-ci-excluded": {
-      "name": "integration-tests-pebble-env-gated-ci-excluded",
-      "module": "tests/conftest.py",
-      "description": "The Pebble/SPIRE integration tests drive the real compiled graph end-to-end against a local stub CA, but they are environment-gated and excluded from CI. requires_pebble / requires_spire are pytest.mark.skipif guards that probe a live socket at collection time (TCP localhost:14000 for Pebble; the Workload API Unix socket for SPIRE) with a 1s timeout -- an absent server means the test is skipped, never failed. CI (.github/workflows/tests.yml) runs `pytest -m \"not integration\"` under `-n auto`, so integration coverage is a local/manual gate only, never enforced by CI. The `integration` marker (pyproject.toml) also means 'run sequentially only': these tests share the process-wide config.settings singleton and one Pebble instance, so parallel execution would corrupt state. The pebble_settings / spire_settings fixtures swap the whole config.settings object (an AcmeConfig/SpiffeConfig pointed at the local stub, CA_PROVIDER='custom', ACME_INSECURE=True) and restore the original in teardown -- the same singleton-swap pattern as runtime-settings-override-singleton-swap and mcp-temporary-settings-override-contextmanager. Pebble runs with PEBBLE_VA_ALWAYS_VALID=1 so HTTP-01/DNS-01 challenges auto-approve without real DNS or port-80 access; the LLM planner is mocked (mock_llm_nodes patches llm.factory.init_chat_model) so no API key is needed.",
-      "invariants": [
-        "every integration test carries pytestmark = pytest.mark.integration and a @requires_pebble or @requires_spire decorator -- an unguarded test hitting a live CA would fail the suite on any machine without the stub",
-        "CI runs `pytest -m \"not integration\"`; no integration test result is ever enforced by CI",
-        "integration-marked tests run sequentially, never under `-n auto` -- they share config.settings and a single Pebble instance",
-        "pebble_settings / spire_settings restore the original config.settings object in teardown; swapping settings without the fixture leaks the stub config into later tests"
-      ],
-      "contracts": [
-        "_pebble_running() / _spire_running() probe reachability with a 1s timeout at import time, so collection stays fast even with no stub running",
-        "ACME_INSECURE=True is test-only -- it disables TLS verification against Pebble's self-signed CA and must never appear in a real config"
-      ],
-      "confidence": 0.9,
-      "evidence": [
-        "tests/conftest.py:requires_pebble",
-        "tests/conftest.py:pebble_settings",
-        "tests/conftest.py:_pebble_running",
-        "tests/conftest.py:spire_settings",
-        "tests/test_lifecycle_pebble.py:test_certificate_lifecycle",
-        "pyproject.toml",
-        ".github/workflows/tests.yml"
-      ],
-      "last_validated": "2026-08-31T05:42:15.590165+00:00",
-      "created_at": "2026-08-31T05:42:15.590165+00:00"
-    },
-    "atomic-write-tmp-fsync-rename": {
-      "name": "atomic-write-tmp-fsync-rename",
-      "module": "storage/atomic.py",
-      "description": "Every write into the certificate store goes through atomic_write_text / atomic_write_bytes: create a temp file (prefix .{name}. suffix .tmp) in the SAME directory as the target, write, flush, os.fsync the fd, then os.replace() onto the target -- an atomic rename on POSIX. A crash mid-write leaves the previous file fully intact; a half-written PEM is never visible to a reader. On any exception the temp file is unlinked and the error re-raised, so no .tmp debris survives a failure. The temp file must be in the same directory (not tempfile's default) because os.replace is only atomic within one filesystem. This is the code behind CLAUDE.md's 'write nothing halfway' principle. storage/filesystem.py:write_cert_files routes all five artefacts (cert.pem, chain.pem, fullchain.pem, privkey.pem, metadata.json) through the private _write wrapper, and chmods privkey.pem to 0o600 immediately after its atomic write.",
-      "invariants": [
-        "the temp file is created in path.parent, never the system temp dir -- os.replace is atomic only within a single filesystem",
-        "os.fsync is called on the fd before os.replace, so the rename never publishes data still sitting in the page cache",
-        "on any write error the temp file is os.unlink'd before the exception propagates -- a failed write leaves neither a partial target nor .tmp debris",
-        "atomicity is per-file, not per-cert: write_cert_files writes its five files through separate atomic_write calls, so a crash between them can leave a new cert.pem beside an old privkey.pem",
-        "privkey.pem is chmod'd 0o600 in write_cert_files right after _write returns -- there is a brief window where it exists at the mkstemp default mode"
-      ],
-      "contracts": [
-        "atomic_write_text / atomic_write_bytes create path.parent (mkdir parents=True, exist_ok=True) if absent",
-        "callers never write cert-store files with open()/write_text() directly -- storage.filesystem._write is the only writer and it delegates here"
-      ],
-      "confidence": 0.9,
-      "evidence": [
-        "storage/atomic.py:atomic_write_text",
-        "storage/atomic.py:atomic_write_bytes",
-        "storage/filesystem.py:write_cert_files",
-        "storage/filesystem.py:_write"
-      ],
-      "last_validated": "2026-08-31T05:47:12.282476+00:00",
-      "created_at": "2026-08-31T05:47:12.282476+00:00"
     }
   },
   "meta": {
@@ -995,6 +1000,6 @@
     "extracted_at": "2026-07-04T03:55:16.785719+00:00",
     "last_reviewed": "2026-07-14T23:01:26.831965+00:00",
     "note": "validated at 537226e0c7be97d19517385e35523d0b6158c5c4; deep-corrected evidence for config.py/main.py/scanner.py/storage.py-derived concepts (drifted line ranges from AcmeConfig/SpiffeConfig split + CLI additions), fast-path bumped last_validated for concepts whose module had zero commits since prior extraction commit 4d79b09a1a0699e9807113c883511f6001034b73",
-    "updated_at": "2026-08-25T16:12:51.349926+00:00"
+    "updated_at": "2026-12-07T02:35:47.814260+00:00"
   }
 }

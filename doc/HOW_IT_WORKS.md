@@ -44,17 +44,19 @@ START
 [pick_next_domain] ◄──────────────────────────────────────────────────────────┐
   │                                                                            │
   ▼                                                                            │
-[order_initializer]       — POST /newOrder, fetch HTTP-01 challenge tokens    │
-  │                                                                            │
-  ▼                                                                            │
+[order_initializer] ◄─────────────────────────────────────────────┐            │
+  │                       — POST /newOrder, fetch challenge tokens │            │
+  ▼                                                                │            │
 [challenge_setup]         — serve token (standalone server or webroot)        │
-  │                                                                            │
-  ▼                                                                            │
+  │                                                                │            │
+  ▼                                                                │            │
 [challenge_verifier]      — trigger CA verification, poll until valid         │
-  │                                                                            │
-  ├── failed ──► [error_handler] (LLM) ─── retry ──► [retry_scheduler] ──────┤
-  │                                    ├── skip  ────────────────────────────►│
-  │                                    └── abort ──────────────────────────► [summary_reporter]
+  │                                                                │            │
+  ├── failed ──► [error_handler] ─── retry ──► [retry_scheduler] ──┘ (same     │
+  │                              │                                    domain)  │
+  │                              ├── skip, more pending ──────────────────────►│
+  │                              ├── skip, none left ──────────────► [summary_reporter]
+  │                              └── abort ────────────────────────► [summary_reporter]
   ▼                                                                            │
 [csr_generator]           — generate RSA-2048 private key + CSR               │
   │                                                                            │
