@@ -21,6 +21,19 @@ from langchain_core.messages import AIMessage
 import pytest
 
 
+# ─── Hermetic settings ────────────────────────────────────────────────────────
+# A developer's own .env (gitignored, typically the Pebble one) must not change
+# test outcomes. `Settings(_env_file=None)` cannot detach it — see
+# test_env_example_safe — so the dotenv source is detached through model_config,
+# and the import-time singleton is rebuilt without it, before any test module
+# imports `config.settings`. Tests that want a file pass values explicitly.
+
+import config as _config
+
+_config.Settings.model_config["env_file"] = None
+_config.settings = _config.Settings()
+
+
 # ─── Pebble availability check ────────────────────────────────────────────────
 
 _PEBBLE_HOST = os.getenv("PEBBLE_HOST", "localhost")
