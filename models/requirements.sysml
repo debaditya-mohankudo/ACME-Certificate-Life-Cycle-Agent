@@ -249,6 +249,17 @@ package Requirements {
     }
     satisfy requirement RevocationBestEffortRequirement by system.revocationWorkflow;
 
+    requirement def ScheduledRevocationApprovalRequirement {
+        doc /* Source: storage/revocation_manifest.py, main.py run_due_revocations.
+             * The scheduler revokes only what an operator approved: an exact
+             * domain list bound to certificate serials, reason and not-before,
+             * approved by echoing its digest. Each manifest runs at most once;
+             * executing, partial, failed, stale, expired and invalid are never
+             * retried automatically. Revocation is irreversible, so an
+             * ambiguous state defers to a human rather than trying again. */
+    }
+    satisfy requirement ScheduledRevocationApprovalRequirement by system.revocationWorkflow;
+
     requirement def CertificatePathConfinementRequirement {
         doc /* Source: mcp_server.py. A caller-supplied domain cannot contain
              * path separators, parent-directory references, or a leading dot,
