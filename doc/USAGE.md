@@ -31,7 +31,7 @@ Any non-zero code should raise an alert, for example in a cron line:
 python main.py --once || logger -t acme-agent "certificate renewal failed (exit $?)"
 ```
 
-`--schedule` keeps running and does not report per-run exit codes; use `--once` from a timer when you want one. `--revoke-cert` does not yet use these codes.
+`--schedule` keeps running and does not report per-run exit codes; use `--once` from a timer when you want one. `--revoke-cert` uses the same codes: `2` means one or more domains failed to revoke (`failed_revocations` is non-empty), so a key that is still trusted is never reported as success.
 
 ## Run on a daily schedule
 

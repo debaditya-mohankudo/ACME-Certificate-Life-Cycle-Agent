@@ -141,3 +141,38 @@ def test_mcp_renew_once_keeps_state_on_failed_domains(monkeypatch, tmp_path):
         domains=["a.example.com"], checkpoint=False, settings=_fake_settings(tmp_path)
     )
     assert result["failed_renewals"] == ["a.example.com"]
+
+
+def _run_cli_revoke(monkeypatch, final_state: dict) -> None:
+    monkeypatch.setattr(main, "apply_runtime_settings_overrides", lambda **_: None)
+    monkeypatch.setattr(main, "run_revocation", lambda **_: final_state)
+    monkeypatch.setattr(sys, "argv", ["main.py", "--revoke-cert", "a.example.com"])
+    main.main()
+
+
+def test_revoke_all_revoked_exits_0(monkeypatch):
+    _run_cli_revoke(monkeypatch, {"revoked_domains": ["a.example.com"], "failed_revocations": []})
+
+
+def test_revoke_any_failed_domain_exits_2(monkeypatch):
+    with pytest.raises(SystemExit) as exc:
+        _run_cli_revoke(
+            monkeypatch,
+            {"revoked_domains": ["a.example.com"], "failed_revocations": ["b.example.com"]},
+        )
+    assert exc.value.code == main.EXIT_DOMAINS_FAILED
+
+
+def test_mcp_revoke_keeps_state_on_failed_domains(monkeypatch, tmp_path):
+    """run_revocation returns the state; only the CLI handler exits."""
+    import agent.revocation_graph
+    import mcp_server
+
+    final_state = {"revoked_domains": [], "failed_revocations": ["a.example.com"]}
+    monkeypatch.setattr(
+        agent.revocation_graph, "build_revocation_graph", _fake_graph_returning(final_state)
+    )
+    result = mcp_server._run_revoke(
+        domains=["a.example.com"], reason=0, checkpoint=False, settings=_fake_settings(tmp_path)
+    )
+    assert result["failed_revocations"] == ["a.example.com"]

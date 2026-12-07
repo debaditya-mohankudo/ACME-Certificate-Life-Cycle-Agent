@@ -16,7 +16,7 @@ renewal, revocation, or other state-changing operations.
 
 The --generate-test-cert option generates a self-signed certificate (does not contact ACME servers).
 
-Exit codes for --once (what cron, systemd timers and Kubernetes Jobs alert on):
+Exit codes for --once and --revoke-cert (what cron, systemd timers and Kubernetes Jobs alert on):
   0  every due certificate renewed, or nothing was due
   1  the run could not start or crashed: invalid configuration, a bad
      command-line flag, no managed domains, a missing LLM key, or an
@@ -449,10 +449,10 @@ Examples:
   python main.py --revoke-cert example.com api.example.com
   python main.py --revoke-cert example.com --reason 4
 
-Exit codes (--once):
-  0  all due certificates renewed, or nothing was due
+Exit codes (--once and --revoke-cert):
+  0  all due certificates renewed (or revoked), or nothing was due
   1  configuration, command-line or startup error, or an unhandled crash
-  2  one or more domains failed to renew
+  2  one or more domains failed to renew (or to revoke)
         """,
     )
     parser.add_argument(
@@ -590,8 +590,18 @@ Exit codes (--once):
         generate_test_cert(domain=args.generate_test_cert, days=args.days)
     
     def cmd_revoke_cert() -> None:
-        """Handler: revoke one or more certificates."""
-        run_revocation(domains=args.revoke_cert, reason=args.reason, use_checkpoint=args.checkpoint)
+        """Handler: revoke one or more certificates.
+
+        Like cmd_once, the exit code is decided here and nowhere else:
+        run_revocation also serves the MCP server, which needs the final
+        state back. A leaked key that is still trusted must not look like
+        success, so any failed_revocations exits EXIT_DOMAINS_FAILED.
+        """
+        final_state = run_revocation(
+            domains=args.revoke_cert, reason=args.reason, use_checkpoint=args.checkpoint
+        )
+        if final_state.get("failed_revocations"):
+            sys.exit(EXIT_DOMAINS_FAILED)
     
     def cmd_once() -> None:
         """Handler: run one renewal cycle immediately.

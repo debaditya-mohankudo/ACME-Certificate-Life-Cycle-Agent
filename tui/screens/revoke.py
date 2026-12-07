@@ -144,6 +144,8 @@ class RevokeScreen(Screen):
         feed = self.query_one("#event-feed", EventFeed)
         if exit_code == 0:
             feed.write_event("tool_done", "Revocation finished.")
+        elif exit_code == 2:
+            feed.write_event("tool_crashed", "Revocation finished but one or more domains failed to revoke.")
         else:
             feed.write_event("tool_crashed", f"Revocation exited with code {exit_code}.")
         log_ui("run_finished", screen="RevokeScreen", exit_code=exit_code, domains=domains)
