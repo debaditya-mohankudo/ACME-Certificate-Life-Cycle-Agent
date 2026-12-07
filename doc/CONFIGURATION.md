@@ -78,7 +78,7 @@ backoff, retry, exponential, scheduler, error handler, integration, protocol, bo
 
 ### Use Cases
 
-- Air-gapped environments without LLM API access
+- Environments without LLM API access (the CA must still be reachable)
 - Cost optimization (no API calls)
 - Reproducible, auditable renewal logic
 - Development/testing environments
