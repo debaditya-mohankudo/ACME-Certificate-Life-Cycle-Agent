@@ -52,6 +52,5 @@ revoke-log-*.txt
 # External tool run artifacts (e.g. SeniorDevAgent review_graph checkpoints)
 runs/
 
-# Code RAG index
-.code_embeddings.tvim
-.code_embeddings.meta.json
+# The concept store is concepts.json; no database is generated
+concept_store/*.db
