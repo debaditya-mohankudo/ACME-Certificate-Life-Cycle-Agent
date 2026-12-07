@@ -755,6 +755,24 @@ Exit codes (--once and --revoke-cert):
     ):
         parser.error("--json applies only to --expiring and --expiring-within")
 
+    # Refuse an unusable domain name before any domain is acted on: a revocation
+    # list must not stop halfway through on its second name.
+    from storage.filesystem import sanitize_domain_for_path
+
+    named = [
+        *(args.domains or []),
+        *(args.domain_status or []),
+        *(args.revoke_cert or []),
+        *(args.plan_revocation or []),
+    ]
+    if args.generate_test_cert:
+        named.append(args.generate_test_cert)
+    try:
+        for domain in named:
+            sanitize_domain_for_path(domain)
+    except ValueError as exc:
+        parser.error(str(exc))
+
     optional_finalize_params = None
     if args.optional_keys:
         try:

@@ -183,6 +183,16 @@ class Settings(BaseSettings):
             return [d.strip() for d in v.split(",") if d.strip()]
         return v  # type: ignore[return-value]
 
+    @field_validator("MANAGED_DOMAINS")
+    @classmethod
+    def reject_unsafe_domains(cls, v: List[str]) -> List[str]:
+        """Fail at startup on a name the certificate store would refuse."""
+        from storage.filesystem import sanitize_domain_for_path
+
+        for domain in v:
+            sanitize_domain_for_path(domain)
+        return v
+
     @field_validator("HTTP_CHALLENGE_MODE")
     @classmethod
     def validate_challenge_mode(cls, v: str) -> str:

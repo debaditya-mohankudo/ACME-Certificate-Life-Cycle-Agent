@@ -31,7 +31,7 @@ backoff, retry, exponential, scheduler, error handler, integration, protocol, bo
 | `ACME_EAB_KEY_ID` | — | EAB key identifier (DigiCert only) |
 | `ACME_EAB_HMAC_KEY` | — | Base64url-encoded HMAC key (DigiCert only) |
 | `ACME_DIRECTORY_URL` | *(auto-set)* | ACME directory URL — auto-populated from `CA_PROVIDER`; required only when `CA_PROVIDER=custom` |
-| `MANAGED_DOMAINS` | *(required)* | *(acme mode only)* Comma-separated list of domains to monitor |
+| `MANAGED_DOMAINS` | *(required)* | *(acme mode only)* Comma-separated list of domains to monitor. A name that is empty or starts with a dot stops startup |
 | `RENEWAL_THRESHOLD_DAYS` | `30` | Renew when fewer than N days remain |
 | `CERT_STORE_PATH` | `./certs` | Root directory for PEM files |
 | `ACCOUNT_KEY_PATH` | `./account.key` | Path to persist the ACME account key |

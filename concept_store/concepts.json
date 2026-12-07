@@ -978,7 +978,8 @@
       "contracts": [
         "write_cert_files raises FileNotFoundError when no key is staged and ValueError when the leaf's public key is not the staged key's; both leave the live pair untouched and storage_manager records a failed renewal",
         "web servers keep reading certs/<domain>/fullchain.pem and privkey.pem; the path resolves through the symlink",
-        "cert_dir() is a pure path function and creates nothing, so no real directory is planted where the symlink must go"
+        "cert_dir() is a pure path function and creates nothing, so no real directory is planted where the symlink must go",
+        "sanitize_domain_for_path raises ValueError for a name that is empty or starts with a dot after separators are removed, so no store path is built from it; MANAGED_DOMAINS and command-line names are checked at startup"
       ],
       "created_at": "2026-12-07T03:55:20.848342+00:00",
       "description": "The live certs/<domain> is a relative symlink to .versions/<domain>/<n>/. write_cert_files writes cert/chain/fullchain/metadata into .staging/<domain>/ beside the staged key, refuses unless the leaf certifies that key, then publish_staged_version renames staging to .versions/<domain>/<n> (n = 1 + highest integer) and os.replace's a fresh relative symlink onto certs/<domain>. That single replace is the only moment a reader's view changes, so key and cert change together or not at all (task:fc923093, design A chosen by the user).",

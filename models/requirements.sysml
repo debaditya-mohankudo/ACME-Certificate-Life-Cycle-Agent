@@ -231,8 +231,11 @@ package Requirements {
     requirement def CertificatePathConfinementRequirement {
         doc /* Source: storage/filesystem.py sanitize_domain_for_path. Path
              * separators are stripped from a domain name before it becomes a
-             * directory under the certificate store. Nothing more is claimed:
-             * a name that is exactly a dot segment is not rejected. */
+             * directory under the certificate store. A name that is then empty
+             * or starts with a dot is rejected, not rewritten, so it cannot
+             * name the store, its parent or a reserved directory.
+             * MANAGED_DOMAINS (config.py) and command-line names (main.py) are
+             * checked at startup, before any domain is acted on. */
     }
     satisfy requirement CertificatePathConfinementRequirement by system.certificateStore;
 

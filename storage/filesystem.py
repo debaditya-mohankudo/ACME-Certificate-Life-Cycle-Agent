@@ -57,6 +57,11 @@ def sanitize_domain_for_path(domain: str) -> str:
     
     Returns:
         Filesystem-safe directory name
+
+    Raises:
+        ValueError: the name is empty or starts with a dot once separators are
+            removed. Such a name is refused, never rewritten: "." and ".." leave
+            the store, and ".staging" / ".versions" are the store's own.
     
     Examples:
         >>> sanitize_domain_for_path("*.example.com")
@@ -64,7 +69,10 @@ def sanitize_domain_for_path(domain: str) -> str:
         >>> sanitize_domain_for_path("example.com")
         'example.com'
     """
-    return domain.replace("*.", "wildcard.").replace("/", "").replace("\\", "")
+    safe = domain.replace("*.", "wildcard.").replace("/", "").replace("\\", "")
+    if not safe or safe.startswith("."):
+        raise ValueError(f"invalid domain name {domain!r}: empty or starts with a dot")
+    return safe
 
 
 def cert_dir(cert_store_path: str, domain: str) -> Path:
