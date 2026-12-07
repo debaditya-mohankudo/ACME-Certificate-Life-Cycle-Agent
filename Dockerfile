@@ -1,3 +1,18 @@
+# ── Stage 0: runtime-deps ─────────────────────────────────────────────────────
+# Runtime dependencies only (no dev group, no extras unless asked for).
+# Optional extras (LLM provider, DNS provider, spiffe) are opt-in at build time:
+#   docker build --build-arg UV_EXTRAS="--extra llm-anthropic --extra dns-cloudflare" ...
+FROM python:3.12-slim AS runtime-deps
+
+COPY --from=ghcr.io/astral-sh/uv:0.8.22 /uv /bin/uv
+
+WORKDIR /app
+
+ARG UV_EXTRAS=""
+COPY pyproject.toml uv.lock ./
+RUN uv sync --frozen --no-dev --no-install-project ${UV_EXTRAS}
+
+
 # ── Stage 1: base ─────────────────────────────────────────────────────────────
 # Installs all Python dependencies (shared by all stages).
 FROM python:3.12-slim AS base
@@ -27,14 +42,25 @@ RUN uv run pytest tests/test_unit_acme.py -v
 # ── Stage 3: production ───────────────────────────────────────────────────────
 # Long-running daemon that renews certs on a daily schedule.
 # Only reachable when the test-runner stage above has succeeded.
-FROM base AS production
+# Built from a clean base: runtime venv only, no uv, no dev dependencies.
+FROM python:3.12-slim AS production
+
+WORKDIR /app
+
+COPY --from=runtime-deps /app/.venv /app/.venv
+ENV PATH="/app/.venv/bin:$PATH"
 
 # Copy only application source from the tested stage (tests excluded).
 COPY --from=test-runner /app/agent   ./agent
 COPY --from=test-runner /app/acme    ./acme
 COPY --from=test-runner /app/llm     ./llm
 COPY --from=test-runner /app/storage ./storage
-COPY --from=test-runner /app/config.py /app/main.py ./
+COPY --from=test-runner /app/config.py /app/logger.py /app/main.py ./
+
+# Import smoke test: the build fails if any runtime module is missing from the
+# COPY list above (this is what would have caught logger.py).
+RUN ANTHROPIC_API_KEY=dummy-build-key python -c "import main" \
+    && ANTHROPIC_API_KEY=dummy-build-key python main.py --help >/dev/null
 
 # Redirect persistent data to /data/ — mount a named volume here so certs and
 # the ACME account key survive container restarts.
@@ -53,7 +79,7 @@ USER 1001
 # each renewal window). Map the host's port 80 to this port via docker-compose.
 EXPOSE 80
 
-ENTRYPOINT ["uv", "run", "python", "main.py"]
+ENTRYPOINT ["python", "main.py"]
 CMD ["--schedule"]
 
 

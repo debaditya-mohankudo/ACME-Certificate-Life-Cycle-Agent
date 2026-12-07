@@ -150,3 +150,19 @@ class TestComposeCapabilities:
         assert any("/data" in str(v) for v in volumes), (
             "Volume mount at /data missing — certs and account.key will not persist"
         )
+
+
+class TestDockerfileRuntimeImage:
+    """Regression for task:afc12d71 — production image must boot and stay lean."""
+
+    def test_production_copies_logger_module(self):
+        assert "logger.py" in " ".join(_production_stage_lines())
+
+    def test_production_has_import_smoke_test(self):
+        block = " ".join(_production_stage_lines())
+        assert "import main" in block, "production stage needs an import smoke test"
+
+    def test_production_has_no_dev_dependencies(self):
+        dockerfile = (ROOT / "Dockerfile").read_text()
+        assert "FROM base AS production" not in dockerfile
+        assert "--no-dev" in dockerfile

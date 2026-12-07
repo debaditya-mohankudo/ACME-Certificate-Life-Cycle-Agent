@@ -29,6 +29,26 @@ docker compose logs -f acme-agent
 The container runs `python main.py --schedule` by default, renewing certificates
 daily at `SCHEDULE_TIME` (default `06:00` UTC).
 
+### Image contents
+
+The `production` stage is built from a clean `python:3.12-slim` and contains only the
+runtime dependencies (`uv sync --frozen --no-dev`, venv copied from the `runtime-deps`
+stage; no `uv`, no pytest/mcp/dev group) plus the application source: `agent/`, `acme/`,
+`llm/`, `storage/`, `config.py`, `logger.py`, `main.py`. A build-time import smoke test
+(`import main` and `main.py --help`) fails the build if any runtime module is missing
+from that list — add new top-level runtime modules to the `COPY` line in the Dockerfile.
+
+Optional extras (LLM provider, DNS provider, spiffe) are not installed by default. Add
+them at build time:
+
+```bash
+docker build --target production \
+  --build-arg UV_EXTRAS="--extra llm-anthropic --extra dns-cloudflare" -t acme-agent .
+```
+
+The `test-runner` stage still installs the dev group and runs `tests/test_unit_acme.py`
+before `production` is built.
+
 **One-shot run** (renew once and exit):
 
 ```bash
