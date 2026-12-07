@@ -13,6 +13,26 @@
 python main.py --once
 ```
 
+### Exit codes
+
+`--once` exits with a code a supervisor (cron, a systemd timer, a Kubernetes Job) can alert on:
+
+| Code | Meaning | What to do |
+|------|---------|------------|
+| `0` | Every due certificate renewed, or nothing was due | Nothing |
+| `1` | The run could not start or crashed: invalid configuration, a bad command-line flag, no `MANAGED_DOMAINS`, a missing LLM API key, or an unhandled exception | Fix the configuration, or read the traceback. A configuration or flag error stops the run before any domain is processed; a crash can happen mid-run, so check the log for domains that did renew |
+| `2` | The run finished, but one or more domains failed to renew (`failed_renewals` is non-empty) | Read the run log — the summary line lists renewed and failed domains; the next run retries them |
+
+Each code has one meaning. A command-line usage error exits `1`, not argparse's usual `2`, so `2` always means failed domains.
+
+Any non-zero code should raise an alert, for example in a cron line:
+
+```bash
+python main.py --once || logger -t acme-agent "certificate renewal failed (exit $?)"
+```
+
+`--schedule` keeps running and does not report per-run exit codes; use `--once` from a timer when you want one. `--revoke-cert` does not yet use these codes.
+
 ## Run on a daily schedule
 
 ```bash

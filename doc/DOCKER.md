@@ -55,6 +55,11 @@ before `production` is built.
 docker compose run --rm acme-agent --once
 ```
 
+The container exits `0` when everything due was renewed (or nothing was due), `1` on
+a configuration or startup error, and `2` when one or more domains failed to renew —
+so a Kubernetes Job, systemd unit or cron wrapper can alert on a non-zero exit. See
+[Exit codes](USAGE.md#exit-codes).
+
 **Override to one-shot in the compose file** — add `command: ["--once"]` under the
 `acme-agent` service in `docker-compose.yml`.
 

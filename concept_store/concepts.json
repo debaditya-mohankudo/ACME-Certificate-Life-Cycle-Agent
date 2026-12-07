@@ -279,14 +279,46 @@
       ],
       "invariants": [
         "Exactly one handler executes per invocation (first match wins per dict iteration order)",
-        "At least one action flag must be selected or help is printed and process exits 1"
+        "At least one action flag must be selected or help is printed and process exits EXIT_STARTUP_ERROR (1)",
+        "Argparse usage errors exit 1 (EXIT_STARTUP_ERROR) via _CliArgumentParser, not argparse's default 2"
       ],
-      "last_validated": "2026-07-14T23:00:44.681391+00:00",
+      "last_validated": "2026-12-07T03:21:33.862563+00:00",
       "module": "main.py",
       "name": "cli-command-registry-dispatch",
       "related": [
         "cli-readonly-query-commands",
-        "runtime-settings-override-singleton-swap"
+        "runtime-settings-override-singleton-swap",
+        "cli-once-exit-codes"
+      ]
+    },
+    "cli-once-exit-codes": {
+      "confidence": 0.9,
+      "contracts": [
+        "EXIT_OK=0, EXIT_STARTUP_ERROR=1, EXIT_DOMAINS_FAILED=2 are module constants in main.py; docs and tests reference these values",
+        "Only cmd_once maps final_state to an exit code; run_once returns the final state to every caller (CLI, run_scheduled, mcp_server._run_renew_once) and never exits on a failed domain",
+        "A clean --once run returns normally from main() rather than calling sys.exit(0)"
+      ],
+      "created_at": "2026-12-07T03:21:31.613274+00:00",
+      "description": "`main.py --once` exits with one of three codes, each with one meaning, so cron/systemd/Kubernetes can alert: 0 = all due renewed or nothing due, 1 = could not start or crashed (bad config, bad flag, no domains, missing LLM key, unhandled exception), 2 = run finished with failed_renewals non-empty.",
+      "evidence": [
+        "main.py:EXIT_DOMAINS_FAILED",
+        "main.py:_CliArgumentParser",
+        "main.py:main",
+        "main.py:run_once",
+        "mcp_server.py:_run_renew_once",
+        "tests/test_cli_exit_codes.py",
+        "tests/test_cli_overrides.py:test_cli_rejects_unknown_ca_provider"
+      ],
+      "invariants": [
+        "Exit 2 is produced only by a non-empty failed_renewals: _CliArgumentParser.error exits 1, so argparse's usage-error 2 never reaches the process",
+        "An exception escaping graph.invoke exits 1 by the interpreter's default (traceback), not 2",
+        "mcp_server renew_once on a partial failure returns the state; it never sees a SystemExit(2) and so never turns it into RuntimeError"
+      ],
+      "last_validated": "2026-12-07T03:21:31.613293+00:00",
+      "module": "main.py",
+      "name": "cli-once-exit-codes",
+      "related": [
+        "cli-command-registry-dispatch"
       ]
     },
     "cli-readonly-query-commands": {
@@ -955,6 +987,6 @@
     "extracted_at": "2026-07-04T03:55:16.785719+00:00",
     "last_reviewed": "2026-07-14T23:01:26.831965+00:00",
     "note": "validated at 537226e0c7be97d19517385e35523d0b6158c5c4; deep-corrected evidence for config.py/main.py/scanner.py/storage.py-derived concepts (drifted line ranges from AcmeConfig/SpiffeConfig split + CLI additions), fast-path bumped last_validated for concepts whose module had zero commits since prior extraction commit 4d79b09a1a0699e9807113c883511f6001034b73",
-    "updated_at": "2026-12-07T03:13:01.507036+00:00"
+    "updated_at": "2026-12-07T03:21:33.862627+00:00"
   }
 }

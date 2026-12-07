@@ -276,7 +276,9 @@ def test_cli_rejects_unknown_ca_provider(monkeypatch, capsys):
     with pytest.raises(SystemExit) as exc:
         main.main()
 
-    assert exc.value.code == 2
+    # A usage error is a startup error (1); exit 2 is reserved for failed
+    # domains (task:b974b683), so argparse's own 2 must not leak through.
+    assert exc.value.code == main.EXIT_STARTUP_ERROR == 1
     stderr = capsys.readouterr().err
     assert "invalid choice" in stderr
 
@@ -287,7 +289,7 @@ def test_cli_domain_status_requires_domains(monkeypatch, capsys):
     with pytest.raises(SystemExit) as exc:
         main.main()
 
-    assert exc.value.code == 2
+    assert exc.value.code == main.EXIT_STARTUP_ERROR == 1
     stderr = capsys.readouterr().err
     assert "expected at least one argument" in stderr
 

@@ -15,14 +15,38 @@ the --expiring-in-30-days and --domain-status options never perform certificate 
 renewal, revocation, or other state-changing operations.
 
 The --generate-test-cert option generates a self-signed certificate (does not contact ACME servers).
+
+Exit codes for --once (what cron, systemd timers and Kubernetes Jobs alert on):
+  0  every due certificate renewed, or nothing was due
+  1  the run could not start or crashed: invalid configuration, a bad
+     command-line flag, no managed domains, a missing LLM key, or an
+     unhandled exception
+  2  the run finished but one or more domains failed to renew
+     (failed_renewals is non-empty)
 """
 from __future__ import annotations
 
 import argparse
 import sys
-from typing import Any, Callable
+from typing import Any, Callable, NoReturn
 
 from logger import logger as log
+
+# Exit codes. Each has exactly one meaning, so a supervisor can tell "fix the
+# config" (1) from "a renewal failed, look at the run" (2). argparse's own
+# usage-error code is 2; _CliArgumentParser folds it into 1 so that 2 means
+# only failed domains.
+EXIT_OK = 0
+EXIT_STARTUP_ERROR = 1
+EXIT_DOMAINS_FAILED = 2
+
+
+class _CliArgumentParser(argparse.ArgumentParser):
+    """ArgumentParser whose usage errors exit EXIT_STARTUP_ERROR, not argparse's 2."""
+
+    def error(self, message: str) -> NoReturn:
+        self.print_usage(sys.stderr)
+        self.exit(EXIT_STARTUP_ERROR, f"{self.prog}: error: {message}\n")
 
 CA_PROVIDER_CHOICES = [
     "digicert",
@@ -72,7 +96,7 @@ def run_once(
     effective_domains = domains or effective_settings.MANAGED_DOMAINS
     if not effective_domains:
         log.error("No managed domains configured. Set MANAGED_DOMAINS in .env or pass --domains.")
-        sys.exit(1)
+        sys.exit(EXIT_STARTUP_ERROR)
 
     if not effective_settings.LLM_DISABLED:
         _required_keys = {"anthropic": effective_settings.ANTHROPIC_API_KEY, "openai": effective_settings.OPENAI_API_KEY}
@@ -82,7 +106,7 @@ def run_once(
                 effective_settings.LLM_PROVIDER.upper(),
                 effective_settings.LLM_PROVIDER,
             )
-            sys.exit(1)
+            sys.exit(EXIT_STARTUP_ERROR)
 
     log.info("Starting certificate lifecycle agent for %d domain(s): %s",
              len(effective_domains), ", ".join(effective_domains))
@@ -410,7 +434,7 @@ def apply_runtime_settings_overrides(
 def main() -> None:
     suppress_core_dumps()
 
-    parser = argparse.ArgumentParser(
+    parser = _CliArgumentParser(
         description="ACME Certificate Lifecycle Agent",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""
@@ -424,6 +448,11 @@ Examples:
   python main.py --domain-status my.local api.example.com
   python main.py --revoke-cert example.com api.example.com
   python main.py --revoke-cert example.com --reason 4
+
+Exit codes (--once):
+  0  all due certificates renewed, or nothing was due
+  1  configuration, command-line or startup error, or an unhandled crash
+  2  one or more domains failed to renew
         """,
     )
     parser.add_argument(
@@ -522,7 +551,7 @@ Examples:
 
     if not _has_selected_action(args):
         parser.print_help()
-        sys.exit(1)
+        sys.exit(EXIT_STARTUP_ERROR)
 
     optional_finalize_params = None
     if args.optional_keys:
@@ -565,8 +594,16 @@ Examples:
         run_revocation(domains=args.revoke_cert, reason=args.reason, use_checkpoint=args.checkpoint)
     
     def cmd_once() -> None:
-        """Handler: run one renewal cycle immediately."""
-        run_once(domains=args.domains, use_checkpoint=args.checkpoint)
+        """Handler: run one renewal cycle immediately.
+
+        The exit code is decided here and nowhere else. run_once is also
+        called by the scheduler and the MCP server, which need the final state
+        back rather than a SystemExit, so it never exits on a failed domain.
+        A clean run returns normally (exit 0).
+        """
+        final_state = run_once(domains=args.domains, use_checkpoint=args.checkpoint)
+        if final_state.get("failed_renewals"):
+            sys.exit(EXIT_DOMAINS_FAILED)
     
     def cmd_schedule() -> None:
         """Handler: run on a recurring daily schedule."""
