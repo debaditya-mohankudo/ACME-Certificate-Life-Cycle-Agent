@@ -216,11 +216,15 @@ package Requirements {
     satisfy requirement DomainFailureIsolationRequirement by system.failurePolicy;
 
     requirement def AtomicCertificateWriteRequirement {
-        doc /* Source: storage/atomic.py. Certificate material is written so
-             * that an interrupted run leaves either the previous material or
-             * the new material, never a blend. A truncated certificate is
-             * indistinguishable from a valid one to whatever serves it, so
-             * partial writes fail in production rather than at write time. */
+        doc /* Source: storage/atomic.py (per file) and
+             * storage/filesystem.py:publish_staged_version (per key+cert
+             * pair). Certificate material is written so that an interrupted
+             * run leaves either the previous material or the new material,
+             * never a blend. A truncated certificate is indistinguishable
+             * from a valid one to whatever serves it, and a key that does not
+             * match the live certificate breaks TLS at the next reload, so
+             * the new key is staged outside the live path and published with
+             * its certificate in one atomic symlink swap (task:fc923093). */
     }
     satisfy requirement AtomicCertificateWriteRequirement by system.certificateStore;
 

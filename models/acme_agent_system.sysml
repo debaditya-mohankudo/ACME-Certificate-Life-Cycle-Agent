@@ -89,7 +89,9 @@ package AcmeAgentSystem {
              * partially written certificate is indistinguishable from a valid
              * one to whatever serves it, so the state after an interrupted run
              * has to be either the old material or the new material and never
-             * a blend. */
+             * a blend. certs/<domain> is a symlink to a versioned directory
+             * built in staging; one atomic swap publishes key and certificate
+             * together. */
         part foundation : Foundation;
     }
 
