@@ -65,7 +65,7 @@ Uses LangGraph's `MemorySaver` to checkpoint state after each node. If a run is 
 
 ## List domains due for renewal
 
-Prints managed domains that already have a stored certificate expiring within `RENEWAL_THRESHOLD_DAYS` (the same threshold the renewal planner uses), one domain per line. Prints `No domains expiring within N days.` when none qualify:
+Prints managed domains that already have a stored certificate expiring within `RENEWAL_THRESHOLD_DAYS` (the same rule the renewal planner uses: fewer than `RENEWAL_THRESHOLD_DAYS` days left), one domain per line. Prints `No domains expiring within N days.` (N is `RENEWAL_THRESHOLD_DAYS - 1`, the inclusive window equivalent of "fewer than the threshold") when none qualify:
 
 ```bash
 python main.py --expiring

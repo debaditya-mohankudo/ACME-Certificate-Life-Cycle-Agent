@@ -459,7 +459,7 @@ def get_domain_statuses(
             days_until_expiry = fs.days_until_expiry(expiry)
             if days_until_expiry < 0:
                 status = "expired"
-            elif days_until_expiry <= effective_settings.RENEWAL_THRESHOLD_DAYS:
+            elif days_until_expiry < effective_settings.RENEWAL_THRESHOLD_DAYS:
                 status = "expiring_soon"
             else:
                 status = "valid"
@@ -807,7 +807,10 @@ Exit codes (--once and --revoke-cert):
         if args.expiring_within is not None:
             days = args.expiring_within
         else:
-            days = config.settings.RENEWAL_THRESHOLD_DAYS
+            # The scanner renews when days < RENEWAL_THRESHOLD_DAYS while the
+            # query window is inclusive (days <= N), so the threshold form
+            # queries threshold - 1 to list exactly what the planner renews.
+            days = config.settings.RENEWAL_THRESHOLD_DAYS - 1
         expiring_domains = list_domains_expiring_within(days=days, domains=args.domains)
         if args.json:
             print(json.dumps({"domains": expiring_domains, "within_days": days}, sort_keys=True))

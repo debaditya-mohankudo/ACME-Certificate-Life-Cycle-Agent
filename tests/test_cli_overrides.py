@@ -228,7 +228,7 @@ def test_cli_expiring_uses_threshold_and_domains_override(monkeypatch, capsys, f
 
     main.main()
 
-    assert calls == [(21, ["a.example.com", "b.example.com"])]
+    assert calls == [(20, ["a.example.com", "b.example.com"])]
     assert capsys.readouterr().out.strip().splitlines() == [
         "b.example.com",
         "a.example.com",
@@ -268,8 +268,8 @@ def test_cli_expiring_within_empty_message_names_window(monkeypatch, capsys):
 @pytest.mark.parametrize(
     "argv, days",
     [
-        (["--expiring", "--json"], 21),
-        (["--expiring-in-30-days", "--json"], 21),
+        (["--expiring", "--json"], 20),
+        (["--expiring-in-30-days", "--json"], 20),
         (["--expiring-within", "7", "--json"], 7),
     ],
 )
@@ -285,7 +285,7 @@ def test_cli_expiring_json_is_one_sorted_object(monkeypatch, capsys, argv, days)
 def test_cli_expiring_json_with_no_domains_is_still_json(monkeypatch, capsys):
     _run_expiring(monkeypatch, ["--expiring", "--json"], threshold=21, found=())
 
-    assert capsys.readouterr().out == '{"domains": [], "within_days": 21}\n'
+    assert capsys.readouterr().out == '{"domains": [], "within_days": 20}\n'
 
 
 @pytest.mark.parametrize("bad", ["0", "-3", "abc"])
@@ -547,6 +547,21 @@ def test_get_domain_statuses_uses_renewal_threshold(monkeypatch):
 
     assert status(30) == "valid"
     assert status(45) == "expiring_soon"
+
+
+def test_status_boundary_matches_scanner_renewal_rule(monkeypatch):
+    """The scanner renews at days < threshold, so days == threshold is not expiring_soon."""
+    monkeypatch.setattr("storage.filesystem.read_cert_pem", lambda path, domain: "pem")
+    monkeypatch.setattr("storage.filesystem.parse_expiry", lambda pem: _Expiry())
+    monkeypatch.setattr("storage.filesystem.parse_issuer", lambda pem: "ca")
+    settings = SimpleNamespace(CERT_STORE_PATH="/tmp/certs", RENEWAL_THRESHOLD_DAYS=30)
+
+    def status(days):
+        monkeypatch.setattr("storage.filesystem.days_until_expiry", lambda expiry: days)
+        return main.get_domain_statuses(["a.example.com"], settings=settings)[0]["status"]
+
+    assert status(29) == "expiring_soon"
+    assert status(30) == "valid"
 
 
 class _Expiry:
