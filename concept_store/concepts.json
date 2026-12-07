@@ -391,14 +391,17 @@
         "main.py:generate_test_cert",
         "main.py:get_domain_statuses",
         "tests/test_cli_overrides.py:test_cli_expiring_within_uses_explicit_window_not_threshold",
-        "tests/test_cli_overrides.py:test_cli_expiring_json_is_one_sorted_object"
+        "tests/test_cli_overrides.py:test_cli_expiring_json_is_one_sorted_object",
+        "tests/test_cli_overrides.py:test_status_boundary_matches_scanner_renewal_rule",
+        "agent/nodes/scanner.py"
       ],
       "invariants": [
         "--expiring, its deprecated alias --expiring-in-30-days, and --domain-status never mutate cert store or contact ACME servers",
         "--json is accepted only with the expiring queries (otherwise a usage error, exit 1) and prints one sort_keys object {domains, within_days}, including when the list is empty",
-        "--expiring-within N queries with exactly N days, never RENEWAL_THRESHOLD_DAYS"
+        "--expiring-within N queries with exactly N days, never RENEWAL_THRESHOLD_DAYS",
+        "Query surfaces agree with the planner at the boundary: expiring_soon and --expiring mean days < RENEWAL_THRESHOLD_DAYS (the scanner's needs_renewal rule), so --expiring queries the inclusive window threshold - 1"
       ],
-      "last_validated": "2026-12-07T09:11:46.325342+00:00",
+      "last_validated": "2026-12-07T09:13:09.566090+00:00",
       "module": "main.py",
       "name": "cli-readonly-query-commands",
       "related": [
@@ -1130,6 +1133,6 @@
     "extracted_at": "2026-07-04T03:55:16.785719+00:00",
     "last_reviewed": "2026-07-14T23:01:26.831965+00:00",
     "note": "validated at 537226e0c7be97d19517385e35523d0b6158c5c4; deep-corrected evidence for config.py/main.py/scanner.py/storage.py-derived concepts (drifted line ranges from AcmeConfig/SpiffeConfig split + CLI additions), fast-path bumped last_validated for concepts whose module had zero commits since prior extraction commit 4d79b09a1a0699e9807113c883511f6001034b73",
-    "updated_at": "2026-12-07T09:11:46.325411+00:00"
+    "updated_at": "2026-12-07T09:13:09.566198+00:00"
   }
 }
