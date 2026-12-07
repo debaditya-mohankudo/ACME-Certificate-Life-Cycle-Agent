@@ -108,8 +108,3 @@ class RenewalInfoFetcherNode:
             )
 
         return out
-
-
-def renewal_info_fetcher(state: AgentState) -> dict:
-    """Compatibility wrapper delegating to `RenewalInfoFetcherNode`."""
-    return RenewalInfoFetcherNode().run(state)

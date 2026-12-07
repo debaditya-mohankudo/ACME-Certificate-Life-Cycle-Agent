@@ -43,14 +43,6 @@ class PickNextRevocationDomainNode:
         }
 
 
-# ─── Compatibility wrapper ────────────────────────────────────────────────────
-
-
-def pick_next_revocation_domain(state: AgentState) -> dict:
-    """Compatibility wrapper delegating to PickNextRevocationDomainNode."""
-    return PickNextRevocationDomainNode().run(state)
-
-
 def revocation_loop_router(state: AgentState) -> str:
     """
     Routing function for add_conditional_edges() from cert_revoker.

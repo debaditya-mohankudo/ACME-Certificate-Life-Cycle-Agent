@@ -12,15 +12,9 @@ Key design decisions vs. the original plan:
 """
 from __future__ import annotations
 
-from typing import Annotated, Dict, List, Optional
+from typing import Dict, List, Optional
 
-from langgraph.graph.message import add_messages
 from typing_extensions import NotRequired, TypedDict
-
-try:
-    from langchain_core.messages import BaseMessage as _BaseMessage
-except ImportError:
-    _BaseMessage = dict  # type: ignore[assignment,misc]
 
 
 class CertRecord(TypedDict):
@@ -85,7 +79,6 @@ class AgentState(TypedDict):
     current_nonce: Optional[str]      # Last-used ACME nonce (refreshed each request)
 
     # ── Planning and error handling ────────────────────────────────────────
-    messages: Annotated[List[_BaseMessage], add_messages]
     renewal_plan: Optional[str]       # Human-readable summary of the renewal plan
     error_analysis: Optional[str]     # Human-readable failure summary (prose, not JSON — read error_action for routing)
     error_action: Optional[str]       # "retry" | "skip" | "abort" — set by error_handler, read directly by error_action_router

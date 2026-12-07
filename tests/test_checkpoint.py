@@ -389,21 +389,6 @@ class TestStateIntegrity:
         assert snapshot.values["pending_renewals"] == []
         assert snapshot.values["failed_renewals"] == []
 
-    def test_messages_accumulate_across_checkpoints(
-        self,
-        checkpoint_settings,
-        mocked_acme_nodes,
-    ):
-        """Verify that LLM messages accumulate via add_messages reducer."""
-        graph, state, config = _run_checkpoint_graph(checkpoint_settings)
-
-        graph.invoke(state, config=config)
-
-        snapshot = graph.get_state(config)
-        messages = snapshot.values["messages"]
-        # Planner and reporter are deterministic — messages list stays empty
-        assert isinstance(messages, list)
-
 
 # ── Tests: Thread Isolation ────────────────────────────────────────────────
 

@@ -43,14 +43,6 @@ class PickNextDomainNode:
         }
 
 
-# ─── Compatibility wrapper ────────────────────────────────────────────────────
-
-
-def pick_next_domain(state: AgentState) -> dict:
-    """Compatibility wrapper delegating to PickNextDomainNode."""
-    return PickNextDomainNode().run(state)
-
-
 def domain_loop_router(state: AgentState) -> str:
     """
     Routing function for add_conditional_edges().
@@ -60,7 +52,6 @@ def domain_loop_router(state: AgentState) -> str:
       "all_done"     — no more pending, go to reporter
     """
     pending = state.get("pending_renewals", [])
-    current = state.get("current_domain")
 
     if pending:
         return "next_domain"

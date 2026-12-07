@@ -23,7 +23,7 @@ def test_csr_generator_uses_configured_domain_key_size(monkeypatch, tmp_path):
         monkeypatch.setattr(csr_node, "private_key_to_pem", lambda _key: "FAKE-PEM")
         monkeypatch.setattr(csr_node, "create_csr", lambda _key, _domain: b"\x01\x02")
 
-        result = csr_node.csr_generator(
+        result = csr_node.CsrGeneratorNode().run(
             cast(
                 AgentState,
                 {
@@ -58,7 +58,7 @@ def test_csr_generator_uses_configured_ecc_curve(monkeypatch, tmp_path):
         monkeypatch.setattr(csr_node, "private_key_to_pem", lambda _key: "FAKE-EC-PEM")
         monkeypatch.setattr(csr_node, "create_csr", lambda _key, _domain: b"\x0A\x0B")
 
-        result = csr_node.csr_generator(
+        result = csr_node.CsrGeneratorNode().run(
             cast(
                 AgentState,
                 {

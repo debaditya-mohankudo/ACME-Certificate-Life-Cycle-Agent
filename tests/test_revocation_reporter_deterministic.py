@@ -7,7 +7,7 @@ Tests the deterministic revocation reporter logic:
 - Correctly maps RFC 5280 reason codes to names
 - Status: SUCCESS (no failures), PARTIAL (some failures), FAILED (all failures)
 - Output is plain text with box borders (═══)
-- No messages are produced
+- No state updates are produced
 """
 from __future__ import annotations
 
@@ -27,7 +27,6 @@ def _base_revocation_state(**overrides) -> dict:
         "failed_revocations": [],
         "revocation_reason": 0,
         "error_log": [],
-        "messages": [],
     }
     state.update(overrides)
     return cast("AgentState", state)
@@ -199,14 +198,7 @@ def test_run_uses_deterministic_when_llm_disabled():
     )
 
     result = RevocationReporterNode().run(state)
-    assert result == {"messages": []}  # deterministic path returns no LLM messages
-
-
-def test_run_always_returns_empty_messages():
-    """Reporter is fully deterministic — always returns empty messages list."""
-    state = _base_revocation_state(revoked_domains=["a.com"])
-    result = RevocationReporterNode().run(state)
-    assert result["messages"] == []
+    assert result == {}
 
 
 def test_callable_interface_delegates_to_run():

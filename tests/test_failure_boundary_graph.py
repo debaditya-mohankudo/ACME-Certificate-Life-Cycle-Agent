@@ -26,7 +26,7 @@ from agent.nodes import challenge as challenge_module
 from agent.nodes import order as order_module
 from agent.nodes import registry
 from agent.nodes.csr import CsrGeneratorNode
-from agent.nodes.error_handler import error_handler
+from agent.nodes.error_handler import ErrorHandlerNode
 from agent.nodes.failure_boundary import (
     NON_RETRYABLE,
     RETRYABLE,
@@ -405,12 +405,12 @@ def test_error_handler_skips_non_retryable_and_clears_failure_kind():
         "retry_delay_seconds": 5, "pending_renewals": [OTHER], "failed_renewals": [],
         "failure_kind": NON_RETRYABLE,
     }
-    result = error_handler(state)
+    result = ErrorHandlerNode().run(state)
     assert result["error_action"] == "skip"
     assert result["failed_renewals"] == [FAILING]
     assert result["failure_kind"] is None
 
-    result = error_handler({**state, "failure_kind": RETRYABLE})
+    result = ErrorHandlerNode().run({**state, "failure_kind": RETRYABLE})
     assert result["error_action"] == "retry"
     assert result["failure_kind"] is None
 

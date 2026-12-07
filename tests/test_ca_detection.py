@@ -368,19 +368,19 @@ class TestCertificateScannerCADetection:
         }
 
     def test_no_cert_gives_none_detected_ca(self, tmp_path: Path):
-        from agent.nodes.scanner import certificate_scanner
+        from agent.nodes.scanner import CertificateScannerNode
 
         state = self._make_state(str(tmp_path), ["example.com"])
         with patch("config.settings") as mock_settings:
             mock_settings.CA_PROVIDER = "letsencrypt"
-            result = certificate_scanner(state)
+            result = CertificateScannerNode().run(state)
 
         record = result["cert_records"][0]
         assert record["detected_ca_provider"] is None
 
     def test_named_provider_skips_detection(self, tmp_path: Path):
         """For named CAs (non-custom), detected_ca_provider is always None."""
-        from agent.nodes.scanner import certificate_scanner
+        from agent.nodes.scanner import CertificateScannerNode
 
         domain = "example.com"
         d = tmp_path / domain
@@ -391,14 +391,14 @@ class TestCertificateScannerCADetection:
         state = self._make_state(str(tmp_path), [domain])
         with patch("config.settings") as mock_settings:
             mock_settings.CA_PROVIDER = "digicert"
-            result = certificate_scanner(state)
+            result = CertificateScannerNode().run(state)
 
         record = result["cert_records"][0]
         assert record["detected_ca_provider"] is None
 
     def test_custom_provider_runs_detection(self, tmp_path: Path):
         """For CA_PROVIDER='custom', detection runs and populates the field."""
-        from agent.nodes.scanner import certificate_scanner
+        from agent.nodes.scanner import CertificateScannerNode
 
         domain = "example.com"
         d = tmp_path / domain
@@ -409,14 +409,14 @@ class TestCertificateScannerCADetection:
         state = self._make_state(str(tmp_path), [domain])
         with patch("config.settings") as mock_settings:
             mock_settings.CA_PROVIDER = "custom"
-            result = certificate_scanner(state)
+            result = CertificateScannerNode().run(state)
 
         record = result["cert_records"][0]
         assert record["detected_ca_provider"] == "digicert"
 
     def test_mismatch_triggers_warning_only_for_custom(self, tmp_path: Path, caplog):
         """Mismatch warning fires only when CA_PROVIDER='custom'."""
-        from agent.nodes.scanner import certificate_scanner
+        from agent.nodes.scanner import CertificateScannerNode
 
         domain = "example.com"
         d = tmp_path / domain
@@ -428,13 +428,13 @@ class TestCertificateScannerCADetection:
         with patch("config.settings") as mock_settings:
             mock_settings.CA_PROVIDER = "custom"
             with caplog.at_level(logging.WARNING, logger="agent.nodes.scanner"):
-                certificate_scanner(state)
+                CertificateScannerNode().run(state)
 
         assert "mismatch" in caplog.text.lower()
 
     def test_no_warning_for_named_provider(self, tmp_path: Path, caplog):
         """Named CA_PROVIDER: no detection, no warning, even if cert issuer differs."""
-        from agent.nodes.scanner import certificate_scanner
+        from agent.nodes.scanner import CertificateScannerNode
 
         domain = "example.com"
         d = tmp_path / domain
@@ -446,6 +446,6 @@ class TestCertificateScannerCADetection:
         with patch("config.settings") as mock_settings:
             mock_settings.CA_PROVIDER = "digicert"  # mismatch, but named — no warning
             with caplog.at_level(logging.WARNING, logger="agent.nodes.scanner"):
-                certificate_scanner(state)
+                CertificateScannerNode().run(state)
 
         assert "mismatch" not in caplog.text.lower()

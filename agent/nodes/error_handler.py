@@ -73,7 +73,6 @@ class ErrorHandlerNode:
             "error_analysis": analysis,
             "error_action": action,
             "failure_kind": None,
-            "messages": [],
         }
 
         if action == "retry":
@@ -117,8 +116,3 @@ def _error_handler_deterministic(retry_count: int, max_retries: int, retry_delay
         new_delay = min(retry_delay_seconds * (2 ** exponent), 300)
         return "retry", int(new_delay)
     return "skip", 0
-
-
-def error_handler(state: AgentState) -> dict:
-    """Compatibility wrapper delegating to `ErrorHandlerNode`."""
-    return ErrorHandlerNode().run(state)

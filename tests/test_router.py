@@ -13,7 +13,7 @@ from agent.nodes.router import (
     challenge_router,
     domain_loop_router,
     error_action_router,
-    pick_next_domain,
+    PickNextDomainNode,
     renewal_router,
     step_router,
 )
@@ -30,7 +30,7 @@ def test_pick_next_domain_pops_first_and_resets_state():
         "retry_count": 2,
         "retry_delay_seconds": 60,
     }
-    result = pick_next_domain(state)
+    result = PickNextDomainNode().run(state)
 
     assert result["current_domain"] == "a.com"
     assert result["pending_renewals"] == ["b.com", "c.com"]
@@ -42,19 +42,19 @@ def test_pick_next_domain_pops_first_and_resets_state():
 
 def test_pick_next_domain_last_item():
     state = {"pending_renewals": ["only.com"]}
-    result = pick_next_domain(state)
+    result = PickNextDomainNode().run(state)
 
     assert result["current_domain"] == "only.com"
     assert result["pending_renewals"] == []
 
 
 def test_pick_next_domain_empty_returns_empty_dict():
-    result = pick_next_domain({"pending_renewals": []})
+    result = PickNextDomainNode().run({"pending_renewals": []})
     assert result == {}
 
 
 def test_pick_next_domain_missing_key_returns_empty_dict():
-    result = pick_next_domain({})
+    result = PickNextDomainNode().run({})
     assert result == {}
 
 
@@ -267,10 +267,10 @@ def _base_error_state(**overrides) -> dict:
 
 
 def test_error_handler_output_routes_to_retry():
-    from agent.nodes.error_handler import error_handler
+    from agent.nodes.error_handler import ErrorHandlerNode
 
     state = _base_error_state(error_log=["connection timeout"])
-    result = error_handler(state)
+    result = ErrorHandlerNode().run(state)
     routed = error_action_router({**state, **result})
 
     assert result["error_action"] == "retry"
@@ -278,10 +278,10 @@ def test_error_handler_output_routes_to_retry():
 
 
 def test_error_handler_output_routes_to_skip_after_max_retries():
-    from agent.nodes.error_handler import error_handler
+    from agent.nodes.error_handler import ErrorHandlerNode
 
     state = _base_error_state(error_log=["connection timeout"], retry_count=3, max_retries=3)
-    result = error_handler(state)
+    result = ErrorHandlerNode().run(state)
     routed = error_action_router({**state, **result})
 
     assert result["error_action"] == "skip"
@@ -290,10 +290,10 @@ def test_error_handler_output_routes_to_skip_after_max_retries():
 
 
 def test_error_handler_output_routes_to_abort_on_fatal_error():
-    from agent.nodes.error_handler import error_handler
+    from agent.nodes.error_handler import ErrorHandlerNode
 
     state = _base_error_state(error_log=["urn:ietf:params:acme:error:unauthorized"])
-    result = error_handler(state)
+    result = ErrorHandlerNode().run(state)
     routed = error_action_router({**state, **result})
 
     assert result["error_action"] == "abort"

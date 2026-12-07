@@ -28,7 +28,6 @@ def _base_state(**overrides) -> dict:
         "failed_renewals": [],
         "managed_domains": [],
         "error_log": [],
-        "messages": [],
     }
     state.update(overrides)
     return cast("AgentState", state)
@@ -48,7 +47,7 @@ def test_reports_all_completed_domains():
 
     result = SummaryReporterNode().run(state)
 
-    # result is just {"messages": []}, but the summary is printed
+    # result is just {}, but the summary is printed
     # We need to check the deterministic function directly
     summary = _summary_reporter_deterministic(
         ["api.example.com", "shop.example.com"],
@@ -260,7 +259,7 @@ def test_summary_has_colon_separated_fields():
 
 
 def test_reporter_node_returns_empty_messages():
-    """Reporter node returns empty messages in deterministic mode."""
+    """Reporter node returns no state updates."""
 
     state = _base_state(
         completed_renewals=["api.example.com"],
@@ -270,7 +269,7 @@ def test_reporter_node_returns_empty_messages():
 
     result = SummaryReporterNode().run(state)
 
-    assert result["messages"] == []
+    assert result == {}
 
 
 def test_reporter_node_with_complex_state():
@@ -285,7 +284,7 @@ def test_reporter_node_with_complex_state():
 
     result = SummaryReporterNode().run(state)
 
-    assert result["messages"] == []
+    assert result == {}
     # No exception raised
 
 

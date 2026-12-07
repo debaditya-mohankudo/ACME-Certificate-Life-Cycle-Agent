@@ -62,8 +62,3 @@ class CsrGeneratorNode:
         updated_order = {**order, "csr_der_hex": csr_der.hex()}
 
         return {"current_order": updated_order}
-
-
-def csr_generator(state: AgentState) -> dict:
-    """Compatibility wrapper delegating to `CsrGeneratorNode`."""
-    return CsrGeneratorNode().run(state)

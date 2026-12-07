@@ -89,7 +89,6 @@
         "agent/state.py:AgentState"
       ],
       "invariants": [
-        "messages uses add_messages reducer for LangGraph message accumulation",
         "acme_account_key is never a field in this TypedDict (kept out of state deliberately)"
       ],
       "last_validated": "2026-07-14T23:00:44.681391+00:00",

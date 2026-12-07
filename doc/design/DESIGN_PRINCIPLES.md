@@ -204,15 +204,9 @@ builder.add_node("node_name", SomeNode())
 
 5. **Testable** — Mock by patching class constructors: `patch("agent.graph.SomeNode", MagicMock(...))`. Clear, explicit, no hidden state.
 
-**Why keep function wrappers:**
+**One callable form:**
 
-Original node functions remain as thin wrappers calling class instances:
-```python
-def some_function_node(state: AgentState) -> dict:
-    return SomeNode().run(state)
-```
-
-This preserves backward compatibility for imports and documentation references with negligible overhead.
+A node is its class. There are no module-level function wrappers; tests call `SomeNode().run(state)` and inject fakes through `NODE_REGISTRY`, which is why the registry exists.
 
 **Why no `name` property:**
 
@@ -228,10 +222,10 @@ LangGraph requires names at registration time: `add_node("name", callable)`. The
 **Testing:**
 
 - `tests/test_node_base.py` validates the `NodeCallable` Protocol contract
-- `tests/test_node_parity.py` validates function wrapper → class delegation
+- `tests/test_node_classes.py` exercises node classes directly
 - Checkpoint tests mock callable classes by patching constructors
 
-→ See: [doc/DESIGN_PROTOCOL_PATTERN.md](DESIGN_PROTOCOL_PATTERN.md), [agent/nodes/base.py](../../agent/nodes/base.py), [tests/test_node_base.py](../../tests/test_node_base.py), [tests/test_node_parity.py](../../tests/test_node_parity.py)
+→ See: [doc/DESIGN_PROTOCOL_PATTERN.md](DESIGN_PROTOCOL_PATTERN.md), [agent/nodes/base.py](../../agent/nodes/base.py), [tests/test_node_base.py](../../tests/test_node_base.py), [tests/test_node_classes.py](../../tests/test_node_classes.py)
 
 ---
 

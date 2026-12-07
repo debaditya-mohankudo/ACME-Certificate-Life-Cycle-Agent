@@ -30,7 +30,7 @@ class SummaryReporterNode:
         logger.info("\n=== Certificate Renewal Summary ===\n%s\n===================================", summary)
         print(summary)
 
-        return {"messages": []}
+        return {}
 
 
 class RevocationReporterNode:
@@ -50,7 +50,7 @@ class RevocationReporterNode:
         logger.info("\n=== Certificate Revocation Summary ===\n%s\n=====================================", summary)
         print(summary)
 
-        return {"messages": []}
+        return {}
 
 
 def _summary_reporter_deterministic(completed, failed, managed_domains, error_log, ari_selected=()):
@@ -108,13 +108,3 @@ def _revocation_reporter_deterministic(revoked, failed, reason, error_log):
         + f"Status:   {status}\n"
         + "═" * 50
     )
-
-
-def summary_reporter(state: AgentState) -> dict:
-    """Compatibility wrapper delegating to `SummaryReporterNode`."""
-    return SummaryReporterNode().run(state)
-
-
-def revocation_reporter(state: AgentState) -> dict:
-    """Compatibility wrapper delegating to `RevocationReporterNode`."""
-    return RevocationReporterNode().run(state)

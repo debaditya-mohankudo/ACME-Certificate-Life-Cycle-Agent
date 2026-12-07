@@ -21,7 +21,6 @@ def _base_state(**overrides) -> dict:
         "retry_delay_seconds": 5,
         "failed_renewals": [],
         "pending_renewals": ["example.com"],
-        "messages": [],
     }
     state.update(overrides)
     return cast("AgentState", state)
@@ -238,7 +237,7 @@ def test_error_analysis_contains_error_message():
 def test_no_llm_messages_returned():
     result = ErrorHandlerNode().run(_base_state(retry_count=0, max_retries=3))
 
-    assert result["messages"] == []
+    assert "messages" not in result
 
 
 # ─── _error_handler_deterministic function ─────────────────────────────────

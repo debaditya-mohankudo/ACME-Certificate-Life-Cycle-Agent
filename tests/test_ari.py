@@ -257,7 +257,6 @@ def _planner_state(records, managed):
         "cert_records": records,
         "managed_domains": managed,
         "renewal_threshold_days": 30,
-        "messages": [],
     }
 
 
@@ -292,7 +291,7 @@ def test_reporter_names_ari_selected_domains_only_when_present():
 
 
 def _run_order(records):
-    from agent.nodes.order import order_initializer
+    from agent.nodes.order import OrderInitializerNode
 
     client = MagicMock()
     client.get_directory.return_value = DIRECTORY
@@ -317,7 +316,7 @@ def _run_order(records):
          patch("agent.nodes.order.jwslib.compute_jwk_thumbprint", return_value="tp"), \
          patch("config.settings") as settings:
         settings.HTTP_CHALLENGE_MODE = "http"
-        order_initializer(state)
+        OrderInitializerNode().run(state)
     return client.create_order.call_args.kwargs
 
 

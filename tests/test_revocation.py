@@ -11,9 +11,9 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 from acme.client import AcmeError
-from agent.nodes.reporter import revocation_reporter
-from agent.nodes.revocation_router import pick_next_revocation_domain, revocation_loop_router
-from agent.nodes.revoker import cert_revoker
+from agent.nodes.reporter import RevocationReporterNode
+from agent.nodes.revocation_router import PickNextRevocationDomainNode, revocation_loop_router
+from agent.nodes.revoker import CertRevokerNode
 from agent.revocation_graph import build_revocation_graph, revocation_initial_state
 from agent.state import AgentState
 
@@ -41,7 +41,7 @@ def test_pick_next_revocation_domain_pops_first_domain():
         "revocation_targets": ["example.com", "api.example.com", "shop.example.com"],
         "current_nonce": "existing-nonce",
     }
-    result = pick_next_revocation_domain(state)
+    result = PickNextRevocationDomainNode().run(state)
 
     assert result["current_revocation_domain"] == "example.com"
     assert result["revocation_targets"] == ["api.example.com", "shop.example.com"]
@@ -54,7 +54,7 @@ def test_pick_next_revocation_domain_last_domain():
         "revocation_targets": ["example.com"],
         "current_nonce": "nonce",
     }
-    result = pick_next_revocation_domain(state)
+    result = PickNextRevocationDomainNode().run(state)
 
     assert result["current_revocation_domain"] == "example.com"
     assert result["revocation_targets"] == []
@@ -64,7 +64,7 @@ def test_pick_next_revocation_domain_last_domain():
 def test_pick_next_revocation_domain_empty_targets():
     """Should handle empty targets gracefully."""
     state = {"revocation_targets": []}
-    result = pick_next_revocation_domain(state)
+    result = PickNextRevocationDomainNode().run(state)
 
     # Should return empty dict on empty targets
     assert result == {}
@@ -99,7 +99,7 @@ def test_pick_next_revocation_domain_resets_retry_count():
         "current_nonce": "nonce",
         "retry_count": 2,
     }
-    result = pick_next_revocation_domain(state)
+    result = PickNextRevocationDomainNode().run(state)
     assert result["retry_count"] == 0
 
 
@@ -133,7 +133,7 @@ def test_cert_revoker_success(mock_make_client, mock_load_key, mock_read_cert):
         "error_log": [],
     }
 
-    result = cert_revoker(state)
+    result = CertRevokerNode().run(state)
 
     assert result["revoked_domains"] == ["example.com"]
     assert result["current_nonce"] == "new-nonce-123"
@@ -163,7 +163,7 @@ def test_cert_revoker_missing_cert(mock_make_client, mock_load_key, mock_read_ce
         "error_log": [],
     }
 
-    result = cert_revoker(state)
+    result = CertRevokerNode().run(state)
 
     assert result["failed_revocations"] == ["example.com"]
     assert result["current_revocation_domain"] is None
@@ -201,7 +201,7 @@ def test_cert_revoker_acme_error(mock_make_client, mock_load_key, mock_read_cert
         "error_log": [],
     }
 
-    result = cert_revoker(state)
+    result = CertRevokerNode().run(state)
 
     assert result["failed_revocations"] == ["example.com"]
     assert result["current_nonce"] == "new-nonce-789"
@@ -243,7 +243,7 @@ def test_cert_revoker_retries_transient_error(mock_make_client, mock_load_key, m
         "max_retries": 3,
     }
 
-    result = cert_revoker(state)
+    result = CertRevokerNode().run(state)
 
     assert "failed_revocations" not in result
     assert "current_revocation_domain" not in result  # preserved by NOT being overwritten
@@ -285,7 +285,7 @@ def test_cert_revoker_stops_retrying_after_max_retries(mock_make_client, mock_lo
         "max_retries": 3,
     }
 
-    result = cert_revoker(state)
+    result = CertRevokerNode().run(state)
 
     assert result["failed_revocations"] == ["example.com"]
     assert result["current_revocation_domain"] is None
@@ -325,7 +325,7 @@ def test_cert_revoker_does_not_retry_fatal_alreadyrevoked(mock_make_client, mock
         "max_retries": 3,
     }
 
-    result = cert_revoker(state)
+    result = CertRevokerNode().run(state)
 
     assert result["failed_revocations"] == ["example.com"]
     assert result["current_revocation_domain"] is None
@@ -342,13 +342,11 @@ def test_revocation_reporter_success():
         "failed_revocations": [],
         "revocation_reason": 0,
         "error_log": [],
-        "messages": [],
     }
 
-    result = revocation_reporter(state)
+    result = RevocationReporterNode().run(state)
 
-    assert "messages" in result
-    assert result["messages"] == []
+    assert result == {}
 
 
 def test_revocation_reporter_with_failures():
@@ -358,27 +356,10 @@ def test_revocation_reporter_with_failures():
         "failed_revocations": ["api.example.com"],
         "revocation_reason": 4,
         "error_log": ["api.example.com: unauthorized"],
-        "messages": [],
     }
 
-    result = revocation_reporter(state)
+    result = RevocationReporterNode().run(state)
 
-    assert "messages" in result
-
-
-def test_revocation_reporter_deterministic():
-    """Reporter always returns empty messages (no LLM)."""
-    state = {
-        "revoked_domains": ["example.com"],
-        "failed_revocations": [],
-        "revocation_reason": 0,
-        "error_log": [],
-        "messages": [],
-    }
-
-    result = revocation_reporter(state)
-
-    assert result["messages"] == []
 
 
 # ── Topology tests ────────────────────────────────────────────────────────
@@ -578,12 +559,12 @@ def test_revocation_graph_partial_failure(
 def test_nonce_cleared_between_domains():
     """Should clear nonce after picking each domain for fresh fetch."""
     state1 = {"revocation_targets": ["example.com", "api.example.com"], "current_nonce": "nonce-123"}
-    result1 = pick_next_revocation_domain(state1)
+    result1 = PickNextRevocationDomainNode().run(state1)
     assert result1["current_nonce"] is None
 
     # Simulate nonce being refreshed for next domain
     state2 = {"revocation_targets": ["api.example.com"], "current_nonce": "nonce-456"}
-    result2 = pick_next_revocation_domain(state2)
+    result2 = PickNextRevocationDomainNode().run(state2)
     assert result2["current_nonce"] is None
 
 
@@ -643,7 +624,7 @@ def test_nonce_flow_multi_domain_sequence(
 def test_nonce_none_handling_in_state():
     """Verify graceful handling when nonce is None in state."""
     state = {"revocation_targets": ["example.com"], "current_nonce": None}
-    result = pick_next_revocation_domain(state)
+    result = PickNextRevocationDomainNode().run(state)
 
     assert result["current_nonce"] is None
     assert result["current_revocation_domain"] == "example.com"
@@ -677,7 +658,7 @@ def test_revocation_reason_codes(mock_read_cert, mock_load_key, mock_make_client
             "error_log": [],
         }
 
-        result = cert_revoker(state)
+        result = CertRevokerNode().run(state)
 
         # Verify the reason code was passed
         mock_client.revoke_certificate.assert_called()
@@ -710,7 +691,7 @@ def test_revocation_invalid_reason_code(mock_read_cert, mock_load_key, mock_make
         "error_log": [],
     }
 
-    result = cert_revoker(state)
+    result = CertRevokerNode().run(state)
 
     # Should record as failed
     assert "example.com" in result["failed_revocations"]
@@ -718,58 +699,6 @@ def test_revocation_invalid_reason_code(mock_read_cert, mock_load_key, mock_make
 
 
 # ── State Integrity & Message Accumulation Tests ────────────────────────────
-
-@patch("agent.nodes.revoker.make_client")
-@patch("agent.nodes.revoker.jwslib.load_account_key")
-@patch("agent.nodes.revoker.fs.read_cert_pem")
-@patch("agent.nodes.account.make_client")
-@patch("agent.nodes.account.jwslib.load_account_key")
-@patch("agent.nodes.account.jwslib.account_key_exists")
-def test_state_message_accumulation_across_flow(
-    mock_key_exists,
-    mock_account_load_key,
-    mock_account_make_client,
-    mock_read_cert,
-    mock_load_key,
-    mock_make_client,
-):
-    """Verify messages accumulate correctly through the revocation flow."""
-    # Setup mocks
-    mock_key_exists.return_value = True
-    mock_account_key = MagicMock()
-    mock_account_load_key.return_value = mock_account_key
-    mock_account_client = MagicMock()
-    mock_account_make_client.return_value = mock_account_client
-    mock_account_client.get_directory.return_value = {
-        "newNonce": "https://ca.example.com/newNonce",
-        "revokeCert": "https://ca.example.com/revokeCert",
-    }
-    mock_account_client.get_nonce.return_value = "nonce-123"
-    mock_account_client.lookup_account.return_value = ("https://ca.example.com/account/12345", "nonce-456")
-
-    mock_read_cert.return_value = "-----BEGIN CERTIFICATE-----\n...\n-----END CERTIFICATE-----"
-    mock_load_key.return_value = mock_account_key
-    mock_client = MagicMock()
-    mock_make_client.return_value = mock_client
-    mock_client.get_directory.return_value = {"revokeCert": "https://ca.example.com/revokeCert"}
-    mock_client.revoke_certificate.return_value = "nonce-789"
-
-
-    graph = build_revocation_graph(use_checkpointing=False)
-    initial_state = revocation_initial_state(
-        domains=["example.com"],
-        reason=0,
-        cert_store_path="/tmp/certs",
-        account_key_path="/tmp/account.key",
-    )
-
-    # Initial state should have empty messages
-    assert initial_state["messages"] == []
-
-    final_state = graph.invoke(initial_state)
-
-    # Reporter is deterministic — messages list stays empty (no LLM exchange)
-    assert isinstance(final_state["messages"], list)
 
 
 def test_revoked_domains_no_duplicates():
@@ -779,7 +708,7 @@ def test_revoked_domains_no_duplicates():
         "revoked_domains": ["api.example.com"],
         "current_revocation_domain": None,
     }
-    result1 = pick_next_revocation_domain(state1)
+    result1 = PickNextRevocationDomainNode().run(state1)
     assert result1["current_revocation_domain"] == "example.com"
 
     # Even if state already has the domain, picking ensures first-in-first-out
@@ -787,7 +716,7 @@ def test_revoked_domains_no_duplicates():
         "revocation_targets": ["example.com", "api.example.com"],
         "revoked_domains": ["example.com"],  # Already revoked
     }
-    result2 = pick_next_revocation_domain(state2)
+    result2 = PickNextRevocationDomainNode().run(state2)
     assert result2["current_revocation_domain"] == "example.com"
     assert result2["revocation_targets"] == ["api.example.com"]
 
@@ -815,7 +744,7 @@ def test_current_revocation_domain_cleared_after_revoke(mock_read_cert, mock_loa
         "error_log": [],
     }
 
-    result = cert_revoker(state)
+    result = CertRevokerNode().run(state)
 
     # Domain should be cleared after revocation
     assert result["current_revocation_domain"] is None
@@ -839,7 +768,7 @@ def test_error_log_accumulation_across_failures(mock_read_cert, mock_load_key, m
         "error_log": ["previous error from domain1"],
     }
 
-    result = cert_revoker(state)
+    result = CertRevokerNode().run(state)
 
     # Should have both previous and new error
     assert len(result["error_log"]) == 2
@@ -912,7 +841,6 @@ def test_revocation_state_resumption_after_interrupt(
     assert "failed_revocations" in final_state
     assert "revocation_targets" in final_state
     assert "acme_account_url" in final_state
-    assert "messages" in final_state
 
 
 # ── Account Setup Scenario Tests ───────────────────────────────────────────
@@ -972,7 +900,7 @@ def test_very_long_domain_name():
     long_domain = "a" * 63 + "." + "b" * 63 + ".example.com"  # 131 chars, near 255 DNS limit
     state = {"revocation_targets": [long_domain], "current_nonce": "nonce"}
 
-    result = pick_next_revocation_domain(state)
+    result = PickNextRevocationDomainNode().run(state)
 
     assert result["current_revocation_domain"] == long_domain
     assert len(result["revocation_targets"]) == 0
@@ -983,7 +911,7 @@ def test_idn_internationalized_domain():
     idn_domain = "münchen.example.com"
     state = {"revocation_targets": [idn_domain], "current_nonce": "nonce"}
 
-    result = pick_next_revocation_domain(state)
+    result = PickNextRevocationDomainNode().run(state)
 
     assert result["current_revocation_domain"] == idn_domain
 
@@ -993,13 +921,13 @@ def test_duplicate_domains_in_targets():
     state = {"revocation_targets": ["example.com", "api.example.com", "example.com"], "current_nonce": "nonce"}
 
     # First iteration
-    result1 = pick_next_revocation_domain(state)
+    result1 = PickNextRevocationDomainNode().run(state)
     assert result1["current_revocation_domain"] == "example.com"
     assert result1["revocation_targets"] == ["api.example.com", "example.com"]
 
     # Second iteration
     state2 = result1
-    result2 = pick_next_revocation_domain(state2)
+    result2 = PickNextRevocationDomainNode().run(state2)
     assert result2["current_revocation_domain"] == "api.example.com"
     assert result2["revocation_targets"] == ["example.com"]
 
@@ -1007,19 +935,17 @@ def test_duplicate_domains_in_targets():
 # ── Reporter & Message Flow Tests ──────────────────────────────────────────
 
 def test_reporter_message_content_structure():
-    """Verify reporter returns empty messages and correct dict structure."""
+    """Verify reporter returns no state updates."""
     state = {
         "revoked_domains": ["example.com"],
         "failed_revocations": ["api.example.com"],
         "revocation_reason": 4,
         "error_log": ["api.example.com: cert not found"],
-        "messages": [],
     }
 
-    result = revocation_reporter(state)
+    result = RevocationReporterNode().run(state)
 
-    assert "messages" in result
-    assert result["messages"] == []
+    assert result == {}
 
 
 # ── Error Handling & Accumulation Tests ────────────────────────────────────
@@ -1043,7 +969,7 @@ def test_consecutive_revocation_failures(mock_read_cert, mock_load_key, mock_mak
         "error_log": [],
     }
 
-    result = cert_revoker(state)
+    result = CertRevokerNode().run(state)
     assert "example.com" in result["failed_revocations"]
     assert len(result["error_log"]) == 1
 
@@ -1074,7 +1000,7 @@ def test_error_log_message_format_validation(mock_read_cert, mock_load_key, mock
         "error_log": [],
     }
 
-    result = cert_revoker(state)
+    result = CertRevokerNode().run(state)
 
     # Error log should contain meaningful information
     assert len(result["error_log"]) > 0

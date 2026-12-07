@@ -78,7 +78,6 @@ def account_registration(state: AgentState) -> dict:
     return {
         "account_url": account_url,
         "current_nonce": new_nonce,  # Put back in state
-        "messages": ...,
     }
 ```
 
@@ -91,7 +90,6 @@ def account_registration(state: AgentState) -> dict:
 
     return {
         "account_url": account_url,
-        "messages": ...,
     }
 ```
 

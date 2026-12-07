@@ -462,15 +462,14 @@ Retries are handled via a two-step process (Phase 3):
 
 2. **retry_scheduler** node applies the backoff before looping back to retry:
    ```python
-   # retry_scheduler.py — synchronous version
+   # retry_scheduler.py
    wait_time = retry_not_before - now
    if wait_time > 0:
-       time.sleep(wait_time)  # blocking, or async version: await asyncio.sleep
+       time.sleep(wait_time)  # blocking on purpose: one domain at a time
    return {"retry_not_before": None}
    ```
    This separates concerns: the error handler decides the action; the scheduler enforces timing.
-   An async version (`retry_scheduler_async`) is available for future conversion to
-   non-blocking execution ([agent/nodes/retry_scheduler.py](../agent/nodes/retry_scheduler.py)).
+   See [agent/nodes/retry_scheduler.py](../agent/nodes/retry_scheduler.py).
 
 **Threat addressed:** Rate limiting protection. By enforcing exponential backoff and a
 hard ceiling (300 seconds), the agent cannot hammer the CA's API even if errors
@@ -583,7 +582,6 @@ tracebacks to MCP clients.
 | Webroot zero-inbound option | No port binding when `HTTP_CHALLENGE_MODE=webroot` | [acme/http_challenge.py](../acme/http_challenge.py) |
 | Exponential backoff scheduling | error_handler calculates `retry_not_before` timestamp; caps at 300 s | [agent/nodes/error_handler.py](../agent/nodes/error_handler.py) |
 | Scheduled backoff enforcement | retry_scheduler node sleeps until `retry_not_before` arrives before retry | [agent/nodes/retry_scheduler.py](../agent/nodes/retry_scheduler.py) |
-| Async backoff support | retry_scheduler_async (non-blocking) for future graph async conversion | [agent/nodes/retry_scheduler.py](../agent/nodes/retry_scheduler.py) |
 | Domain failure isolation | One failed domain does not block others | [agent/graph.py](../agent/graph.py) |
 | MCP CA input hardening | `ca_input_mode`/`ca_provider` allowlist + `http(s)` directory URL validation | [mcp_server.py](../mcp_server.py) |
 | MCP path traversal protection | Test-cert domain validation blocks separators and traversal patterns | [mcp_server.py](../mcp_server.py), [tests/test_mcp_server_security.py](../tests/test_mcp_server_security.py) |

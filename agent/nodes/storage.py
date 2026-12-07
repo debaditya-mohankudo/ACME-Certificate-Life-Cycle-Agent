@@ -107,11 +107,6 @@ class StorageManagerNode:
         }
 
 
-def storage_manager(state: AgentState) -> dict:
-    """Compatibility wrapper delegating to `StorageManagerNode`."""
-    return StorageManagerNode().run(state)
-
-
 def _split_pem_chain(full_chain: str) -> tuple[str, str]:
     """
     Split a PEM chain into (leaf_cert_pem, chain_pem).

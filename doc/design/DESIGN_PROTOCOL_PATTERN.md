@@ -424,7 +424,6 @@ When adding a new node using this pattern:
 - [ ] **DO NOT** import `NodeCallable` in the node file
 - [ ] Add entry to `NODE_REGISTRY` in `agent/nodes/registry.py`
 - [ ] Add node name to graph builder's node list
-- [ ] Add parity test in `tests/test_node_parity.py` if replacing a function
 - [ ] Verify with `uv run pytest -v`
 
 **That's it.** No inheritance, no adapters, no ceremony.

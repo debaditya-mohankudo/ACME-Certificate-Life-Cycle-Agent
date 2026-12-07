@@ -21,7 +21,7 @@ class RenewalPlannerNode:
     def run(self, state: AgentState) -> dict:
         """
         Renews ALL domains expiring within threshold + domains with no certificate.
-        Returns: renewal_plan (str), pending_renewals (list[str]), messages update.
+        Returns: renewal_plan (str), pending_renewals (list[str]).
         """
         cert_records = state["cert_records"]
         managed_domains = set(state["managed_domains"])
@@ -52,13 +52,7 @@ class RenewalPlannerNode:
         return {
             "renewal_plan": plan_summary,
             "pending_renewals": pending_renewals,
-            "messages": [],
         }
-
-
-def renewal_planner(state: AgentState) -> dict:
-    """Compatibility wrapper delegating to `RenewalPlannerNode`."""
-    return RenewalPlannerNode().run(state)
 
 
 def _renewal_planner_deterministic(cert_records, managed_domains, threshold_days):

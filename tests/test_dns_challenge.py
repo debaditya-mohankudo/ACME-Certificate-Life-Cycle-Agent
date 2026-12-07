@@ -538,7 +538,7 @@ class TestOrderInitializerDns01:
 
     def test_dns01_challenge_selected(self):
         """order_initializer selects dns-01 challenge when mode='dns'."""
-        from agent.nodes.order import order_initializer
+        from agent.nodes.order import OrderInitializerNode
 
         state = self._make_state()
         authz = self._make_authz("api.example.com", token="mytoken")
@@ -562,7 +562,7 @@ class TestOrderInitializerDns01:
 
             mock_settings.HTTP_CHALLENGE_MODE = "dns"
 
-            result = order_initializer(state)
+            result = OrderInitializerNode().run(state)
 
         assert "current_order" in result
         order = result["current_order"]
@@ -570,7 +570,7 @@ class TestOrderInitializerDns01:
 
     def test_dns01_populates_auth_domains(self):
         """order_initializer populates auth_domains from authz identifier."""
-        from agent.nodes.order import order_initializer
+        from agent.nodes.order import OrderInitializerNode
 
         state = self._make_state()
         authz = self._make_authz("api.example.com")
@@ -592,7 +592,7 @@ class TestOrderInitializerDns01:
 
             mock_settings.HTTP_CHALLENGE_MODE = "dns"
 
-            result = order_initializer(state)
+            result = OrderInitializerNode().run(state)
 
         order = result["current_order"]
         assert order["auth_domains"] == ["api.example.com"]
@@ -600,7 +600,7 @@ class TestOrderInitializerDns01:
     def test_dns01_populates_dns_txt_values(self):
         """order_initializer populates dns_txt_values with correct SHA-256 values."""
         from acme.dns_challenge import compute_dns_txt_value
-        from agent.nodes.order import order_initializer
+        from agent.nodes.order import OrderInitializerNode
 
         state = self._make_state()
         authz = self._make_authz("api.example.com", token="tok")
@@ -622,7 +622,7 @@ class TestOrderInitializerDns01:
 
             mock_settings.HTTP_CHALLENGE_MODE = "dns"
 
-            result = order_initializer(state)
+            result = OrderInitializerNode().run(state)
 
         order = result["current_order"]
         expected_txt = compute_dns_txt_value("tok.tp")
@@ -630,7 +630,7 @@ class TestOrderInitializerDns01:
 
     def test_http01_dns_txt_values_empty(self):
         """order_initializer leaves dns_txt_values empty for HTTP-01 mode."""
-        from agent.nodes.order import order_initializer
+        from agent.nodes.order import OrderInitializerNode
 
         state = self._make_state()
         authz = self._make_authz("api.example.com")
@@ -652,14 +652,14 @@ class TestOrderInitializerDns01:
 
             mock_settings.HTTP_CHALLENGE_MODE = "standalone"
 
-            result = order_initializer(state)
+            result = OrderInitializerNode().run(state)
 
         order = result["current_order"]
         assert order["dns_txt_values"] == []
 
     def test_missing_dns01_challenge_returns_error(self):
         """order_initializer returns error_log entry when dns-01 challenge not found."""
-        from agent.nodes.order import order_initializer
+        from agent.nodes.order import OrderInitializerNode
 
         state = self._make_state()
         # Authz with only http-01, no dns-01
@@ -688,7 +688,7 @@ class TestOrderInitializerDns01:
 
             mock_settings.HTTP_CHALLENGE_MODE = "dns"
 
-            result = order_initializer(state)
+            result = OrderInitializerNode().run(state)
 
         assert "error_log" in result
         assert any("dns-01" in e for e in result["error_log"])
@@ -718,7 +718,7 @@ class TestChallengeSetupDns:
 
     def test_create_txt_record_called_for_each_domain(self):
         """challenge_setup calls create_txt_record once per domain."""
-        from agent.nodes.challenge import challenge_setup
+        from agent.nodes.challenge import ChallengeSetupNode
 
         order = self._make_order(
             domains=["a.example.com", "b.example.com"],
@@ -732,7 +732,7 @@ class TestChallengeSetupDns:
             mock_settings.HTTP_CHALLENGE_MODE = "dns"
             mock_settings.DNS_PROPAGATION_WAIT_SECONDS = 0
 
-            challenge_setup(state)
+            ChallengeSetupNode().run(state)
 
         assert mock_provider.create_txt_record.call_count == 2
         mock_provider.create_txt_record.assert_any_call("a.example.com", "val1")
@@ -740,7 +740,7 @@ class TestChallengeSetupDns:
 
     def test_propagation_sleep_called_when_positive(self):
         """challenge_setup sleeps for DNS_PROPAGATION_WAIT_SECONDS when > 0."""
-        from agent.nodes.challenge import challenge_setup
+        from agent.nodes.challenge import ChallengeSetupNode
 
         order = self._make_order()
         state = self._make_state(order)
@@ -752,13 +752,13 @@ class TestChallengeSetupDns:
             mock_settings.HTTP_CHALLENGE_MODE = "dns"
             mock_settings.DNS_PROPAGATION_WAIT_SECONDS = 30
 
-            challenge_setup(state)
+            ChallengeSetupNode().run(state)
 
         mock_sleep.assert_called_once_with(30)
 
     def test_propagation_sleep_skipped_when_zero(self):
         """challenge_setup skips sleep when DNS_PROPAGATION_WAIT_SECONDS=0."""
-        from agent.nodes.challenge import challenge_setup
+        from agent.nodes.challenge import ChallengeSetupNode
 
         order = self._make_order()
         state = self._make_state(order)
@@ -770,13 +770,13 @@ class TestChallengeSetupDns:
             mock_settings.HTTP_CHALLENGE_MODE = "dns"
             mock_settings.DNS_PROPAGATION_WAIT_SECONDS = 0
 
-            challenge_setup(state)
+            ChallengeSetupNode().run(state)
 
         mock_sleep.assert_not_called()
 
     def test_returns_empty_dict(self):
         """challenge_setup returns empty dict on success (no state update)."""
-        from agent.nodes.challenge import challenge_setup
+        from agent.nodes.challenge import ChallengeSetupNode
 
         order = self._make_order()
         state = self._make_state(order)
@@ -787,7 +787,7 @@ class TestChallengeSetupDns:
             mock_settings.HTTP_CHALLENGE_MODE = "dns"
             mock_settings.DNS_PROPAGATION_WAIT_SECONDS = 0
 
-            result = challenge_setup(state)
+            result = ChallengeSetupNode().run(state)
 
         assert result == {}
 

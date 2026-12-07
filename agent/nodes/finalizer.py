@@ -105,13 +105,3 @@ class CertDownloaderNode:
             "current_order": updated_order,
             "current_nonce": nonce,
         }
-
-
-def order_finalizer(state: AgentState) -> dict:
-    """Compatibility wrapper delegating to `OrderFinalizerNode`."""
-    return OrderFinalizerNode().run(state)
-
-
-def cert_downloader(state: AgentState) -> dict:
-    """Compatibility wrapper delegating to `CertDownloaderNode`."""
-    return CertDownloaderNode().run(state)

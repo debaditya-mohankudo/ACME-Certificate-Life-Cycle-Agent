@@ -127,8 +127,3 @@ class OrderInitializerNode:
             "current_order": current_order,
             "current_nonce": nonce,
         }
-
-
-def order_initializer(state: AgentState) -> dict:
-    """Compatibility wrapper delegating to `OrderInitializerNode`."""
-    return OrderInitializerNode().run(state)

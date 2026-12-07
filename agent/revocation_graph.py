@@ -115,7 +115,6 @@ def revocation_initial_state(
         "current_order": None,
         "acme_account_url": None,
         "current_nonce": None,
-        "messages": [],
         "renewal_plan": None,
         "error_analysis": None,
         "error_action": None,

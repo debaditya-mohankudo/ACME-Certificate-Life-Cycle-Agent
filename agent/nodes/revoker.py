@@ -133,8 +133,3 @@ class CertRevokerNode:
                 retry_not_before=None,
             )
             return updates
-
-
-def cert_revoker(state: AgentState) -> dict:
-    """Compatibility wrapper delegating to `CertRevokerNode`."""
-    return CertRevokerNode().run(state)

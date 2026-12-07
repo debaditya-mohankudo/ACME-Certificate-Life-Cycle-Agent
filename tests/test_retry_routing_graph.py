@@ -19,7 +19,7 @@ import pytest
 import agent.graph as graph_module
 import agent.nodes.retry_scheduler as retry_scheduler_module
 from agent.nodes import registry
-from agent.nodes.error_handler import error_handler
+from agent.nodes.error_handler import ErrorHandlerNode
 from agent.nodes.router import error_action_router
 
 FAILING = "a.test"
@@ -123,13 +123,13 @@ def test_handler_last_retry_is_honoured_and_then_skip_records_failure():
         "pending_renewals": [],
         "failed_renewals": [],
     }
-    result = error_handler(state)
+    result = ErrorHandlerNode().run(state)
     assert result["error_action"] == "retry"
     assert result["retry_count"] == MAX_RETRIES
     assert error_action_router({**state, **result}) == "retry"
 
     state = {**state, **result, "error_log": state["error_log"] + ["timeout again"]}
-    result = error_handler(state)
+    result = ErrorHandlerNode().run(state)
     assert result["error_action"] == "skip"
     assert result["failed_renewals"] == [FAILING]
     assert error_action_router({**state, **result}) == "all_done"

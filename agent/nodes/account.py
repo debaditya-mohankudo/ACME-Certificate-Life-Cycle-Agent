@@ -73,8 +73,3 @@ class AcmeAccountSetupNode:
             "acme_account_url": account_url,
             "current_nonce": new_nonce,
         }
-
-
-def acme_account_setup(state: AgentState) -> dict:
-    """Compatibility wrapper delegating to `AcmeAccountSetupNode`."""
-    return AcmeAccountSetupNode().run(state)

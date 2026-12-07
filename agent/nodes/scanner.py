@@ -102,11 +102,6 @@ class CertificateScannerNode:
         return {"cert_records": records}
 
 
-def certificate_scanner(state: AgentState) -> dict:
-    """Compatibility wrapper delegating to `CertificateScannerNode`."""
-    return CertificateScannerNode().run(state)
-
-
 # ─── Internal helpers ──────────────────────────────────────────────────────────
 
 

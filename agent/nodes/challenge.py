@@ -208,19 +208,6 @@ class ChallengeVerifierNode:
         }
 
 
-# ─── Compatibility wrappers ───────────────────────────────────────────────────
-
-
-def challenge_setup(state: AgentState) -> dict:
-    """Compatibility wrapper delegating to ChallengeSetupNode."""
-    return ChallengeSetupNode().run(state)
-
-
-def challenge_verifier(state: AgentState) -> dict:
-    """Compatibility wrapper delegating to ChallengeVerifierNode."""
-    return ChallengeVerifierNode().run(state)
-
-
 def _cleanup_challenge(state: AgentState) -> None:
     """Stop standalone server, remove webroot files, or delete DNS TXT records."""
     global _standalone_server, _dns_provider

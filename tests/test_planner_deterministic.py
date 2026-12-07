@@ -16,7 +16,6 @@ def _base_state(**overrides) -> dict:
         "cert_records": [],
         "managed_domains": [],
         "renewal_threshold_days": 30,
-        "messages": [],
     }
     state.update(overrides)
     return cast("AgentState", state)
@@ -236,20 +235,6 @@ def test_renewal_plan_summary_generated():
     assert "threshold" in plan.lower()
     assert "renewing" in plan.lower().replace("renewal", "")
     assert "skipping" in plan.lower()
-
-
-def test_no_llm_messages_returned():
-    """Planner always returns empty messages list."""
-    state = _base_state(
-        cert_records=[
-            {"domain": "api.example.com", "days_until_expiry": 10, "expiry_date": "2026-03-13"}
-        ],
-        managed_domains=["api.example.com"],
-    )
-
-    result = RenewalPlannerNode().run(state)
-
-    assert result["messages"] == []
 
 
 def test_leftover_llm_settings_in_env_are_ignored(monkeypatch):
