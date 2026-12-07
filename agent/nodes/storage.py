@@ -14,6 +14,7 @@ import config
 from pathlib import Path
 
 from storage import filesystem as fs
+from agent.nodes.failure_boundary import redact
 from agent.state import AgentState
 
 from logger import logger
@@ -26,6 +27,26 @@ class StorageManagerNode:
         return self.run(state)
 
     def run(self, state: AgentState) -> dict:
+        """
+        Store the certificate, or record the domain in failed_renewals.
+
+        Never raises: the certificate is already issued, so a failure here is
+        recorded directly (no retry; a retry would re-order and re-issue) and
+        the loop moves on to the next domain (task:2f27cd6c).
+        """
+        try:
+            return self._store(state)
+        except Exception as exc:  # noqa: BLE001
+            domain = state.get("current_domain")
+            error = redact(f"storage_manager: unexpected {type(exc).__name__} for {domain}: {exc}")
+            logger.error(error)
+            failed = list(state.get("failed_renewals") or [])
+            return {
+                "failed_renewals": failed + [domain] if domain else failed,
+                "error_log": list(state.get("error_log") or []) + [error],
+            }
+
+    def _store(self, state: AgentState) -> dict:
         domain = state["current_domain"]
         if not domain:
             return {"error_log": state.get("error_log", []) + ["storage_manager called with no current_domain"]}

@@ -66,8 +66,8 @@ package AcmeAgentSystem {
         doc /* Classification of failures and the bounded response to them:
              * fatal versus retryable, backoff computation, the retry gate, and
              * the routing decision that follows. Corresponds to
-             * agent/nodes/error_handler.py, agent/nodes/retry_scheduler.py and
-             * agent/nodes/router.py.
+             * agent/nodes/error_handler.py, agent/nodes/retry_scheduler.py,
+             * agent/nodes/failure_boundary.py and agent/nodes/router.py.
              *
              * Separated from AcmeRenewalWorkflow on purpose. Retry rules
              * embedded in business nodes are the classic way a bounded retry

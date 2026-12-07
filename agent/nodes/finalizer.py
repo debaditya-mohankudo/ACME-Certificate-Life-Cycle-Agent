@@ -12,6 +12,7 @@ from __future__ import annotations
 
 from acme import jws as jwslib
 from acme.client import AcmeError, make_client
+from agent.nodes.failure_boundary import domain_failure
 from agent.state import AgentState
 from logger import logger
 
@@ -31,9 +32,7 @@ class OrderFinalizerNode:
 
         csr_hex = order.get("csr_der_hex", "")
         if not csr_hex:
-            error = f"order_finalizer: no CSR found in state for {domain}"
-            logger.error(error)
-            return {"error_log": state.get("error_log", []) + [error]}
+            return domain_failure(state, f"order_finalizer: no CSR found in state for {domain}", retryable=False)
 
         csr_der = bytes.fromhex(csr_hex)
         finalize_url = order["finalize_url"]
@@ -48,13 +47,15 @@ class OrderFinalizerNode:
         try:
             _, nonce = client.finalize_order(finalize_url, csr_der, account_key, account_url, nonce)
             cert_url = client.poll_order_for_certificate(order_url, account_key, account_url)
-        except AcmeError as exc:
-            error = f"Finalization failed for {domain}: {exc}"
-            logger.error(error)
+        except Exception as exc:  # noqa: BLE001
+            # Once the finalize POST is sent the CA may issue even though we
+            # saw an error, and a retry would re-order and issue a duplicate,
+            # so any failure here is non-retryable (task:2f27cd6c).
             return {
+                **domain_failure(
+                    state, f"Finalization failed for {domain}: {type(exc).__name__}: {exc}", retryable=False,
+                ),
                 "current_order": {**order, "status": "invalid"},
-                "current_nonce": nonce,
-                "error_log": state.get("error_log", []) + [error],
             }
 
         logger.info("Certificate URL ready for %s: %s", domain, cert_url)
@@ -77,9 +78,9 @@ class CertDownloaderNode:
         cert_url = order.get("certificate_url", "")
 
         if not cert_url:
-            error = f"cert_downloader: no certificate_url in state for {domain}"
-            logger.error(error)
-            return {"error_log": state.get("error_log", []) + [error]}
+            return domain_failure(
+                state, f"cert_downloader: no certificate_url in state for {domain}", retryable=False,
+            )
 
         account_key = jwslib.load_account_key(state["account_key_path"])
         account_url = state["acme_account_url"]
@@ -94,12 +95,9 @@ class CertDownloaderNode:
         try:
             full_chain_pem, nonce = client.download_certificate(cert_url, account_key, account_url, nonce)
         except AcmeError as exc:
-            error = f"Certificate download failed for {domain}: {exc}"
-            logger.error(error)
-            return {
-                "current_nonce": nonce,
-                "error_log": state.get("error_log", []) + [error],
-            }
+            # Post-issuance: never retried (a retry re-orders). Re-downloading
+            # from the stable certificate URL would be the only safe retry.
+            return domain_failure(state, f"Certificate download failed for {domain}: {exc}", retryable=False)
 
         logger.info("Downloaded %d bytes of PEM for %s", len(full_chain_pem), domain)
         updated_order = {**order, "full_chain_pem": full_chain_pem}

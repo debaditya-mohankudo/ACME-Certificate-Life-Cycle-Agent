@@ -56,14 +56,16 @@ def run_graph(monkeypatch):
                 "current_order": {"status": "invalid"},
                 "error_log": s["error_log"] + [f"challenge failed {FAILING}"],
             }
-        return {}
+        # challenge_router gates success positively on "ready" (task:2f27cd6c).
+        return {"current_order": {"status": "ready"}}
 
     def store(s):
         return {"completed_renewals": s["completed_renewals"] + [s["current_domain"]]}
 
     fakes = {
         "certificate_scanner": scanner,
-        "acme_account_setup": lambda s: {},
+        # An account URL is required to enter the domain loop (task:2f27cd6c).
+        "acme_account_setup": lambda s: {"acme_account_url": "https://ca/acct/1"},
         "order_initializer": order,
         "challenge_setup": lambda s: {},
         "challenge_verifier": verifier,

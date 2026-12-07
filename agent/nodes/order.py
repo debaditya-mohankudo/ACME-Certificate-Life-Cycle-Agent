@@ -15,6 +15,7 @@ import config
 from acme import jws as jwslib
 from acme.client import make_client
 from acme.dns_challenge import compute_dns_txt_value
+from agent.nodes.failure_boundary import domain_failure
 from agent.state import AgentState, AcmeOrder
 
 from logger import logger
@@ -31,7 +32,9 @@ class OrderInitializerNode:
         Creates an ACME order for state["current_domain"] and populates
         state["current_order"] with authorization and challenge details.
 
-        Returns updates to: current_order, current_nonce, error_log (on failure).
+        Returns updates to: current_order, current_nonce. On a failure it can
+        see without raising (no authorizations, no usable challenge) it returns
+        domain_failure(); exceptions are turned into one by FailureBoundary.
         """
         domain = state["current_domain"]
         account_url = state["acme_account_url"]
@@ -56,6 +59,13 @@ class OrderInitializerNode:
         )
 
         auth_urls: list[str] = order_body.get("authorizations", [])
+        if not auth_urls:
+            # RFC 8555 §7.1.3: an order carries one authorization per
+            # identifier. None means nothing could be validated, and the
+            # verifier's loop would vacuously mark the order "ready".
+            return domain_failure(
+                state, f"Order for {domain} has no authorizations ({order_url})", retryable=False,
+            )
         challenge_urls: list[str] = []
         challenge_tokens: list[str] = []
         key_authorizations: list[str] = []
@@ -75,12 +85,13 @@ class OrderInitializerNode:
                 None,
             )
             if challenge_obj is None:
-                error = f"No {challenge_type} challenge found in authorization {auth_url}"
-                logger.error(error)
-                return {
-                    "error_log": state.get("error_log", []) + [error],
-                    "current_nonce": nonce,
-                }
+                # A domain failure, never a silent return: the CA's offer is
+                # deterministic, so retrying only re-orders (task:2f27cd6c).
+                return domain_failure(
+                    state,
+                    f"No {challenge_type} challenge found for {domain} in authorization {auth_url}",
+                    retryable=False,
+                )
 
             token = challenge_obj["token"]
             key_auth = f"{token}.{thumbprint}"

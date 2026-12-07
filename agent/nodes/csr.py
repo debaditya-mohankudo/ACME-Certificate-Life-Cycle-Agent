@@ -13,6 +13,7 @@ from pathlib import Path
 
 import config
 from acme.crypto import create_csr, generate_ec_key, generate_rsa_key, private_key_to_pem
+from agent.nodes.failure_boundary import domain_failure
 from agent.state import AgentState
 from storage.atomic import atomic_write_text
 from storage.filesystem import sanitize_domain_for_path
@@ -41,7 +42,7 @@ class CsrGeneratorNode:
 
         domain = state["current_domain"]
         if not domain:
-            return {"error_log": ["csr_generator called with no current_domain"]}
+            return domain_failure(state, "csr_generator called with no current_domain", retryable=False)
         cert_store_path = state["cert_store_path"]
 
         key_type = config.settings.KEY_TYPE

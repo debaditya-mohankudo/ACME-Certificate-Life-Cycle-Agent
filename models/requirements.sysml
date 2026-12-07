@@ -147,7 +147,9 @@ package Requirements {
              *
              * Teardown is a security property, not tidiness — a listening
              * socket or a stale published record that outlives its challenge
-             * is exposed surface nobody is watching. */
+             * is exposed surface nobody is watching. This holds on failure
+             * too: a raise in challenge setup or verification tears down
+             * whatever was already set up before the failure propagates. */
     }
     satisfy requirement ChallengeTeardownRequirement by system.challengeResponder;
 
@@ -194,6 +196,24 @@ package Requirements {
              * notice and is not part of anyone's contract. */
     }
     satisfy requirement StructuredErrorRoutingRequirement by system.failurePolicy;
+
+    requirement def DomainFailureIsolationRequirement {
+        doc /* Source: agent/nodes/failure_boundary.py, agent/graph.py. A
+             * failure in one domain's renewal (an exception or a detected
+             * failure such as no usable challenge) fails that domain only:
+             * it is recorded in failed_renewals through the bounded retry
+             * path, and every later domain is still attempted. A failure from
+             * the finalize POST onwards is never retried, because a retry
+             * re-orders and would issue a duplicate certificate. A failed
+             * account setup records every pending domain failed rather than
+             * raising. Error text recorded at the boundary has PEM blocks
+             * redacted.
+             *
+             * One unreachable endpoint must not cost every other domain its
+             * renewal, and a run that ends in a traceback produces no
+             * report. */
+    }
+    satisfy requirement DomainFailureIsolationRequirement by system.failurePolicy;
 
     requirement def AtomicCertificateWriteRequirement {
         doc /* Source: storage/atomic.py. Certificate material is written so

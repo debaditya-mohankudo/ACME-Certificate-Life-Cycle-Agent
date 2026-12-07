@@ -84,6 +84,7 @@ class AgentState(TypedDict):
     renewal_plan: Optional[str]       # LLM's JSON renewal strategy
     error_analysis: Optional[str]     # Human-readable failure summary (prose, not JSON — read error_action for routing)
     error_action: Optional[str]       # "retry" | "skip" | "abort" — set by error_handler, read directly by error_action_router
+    failure_kind: Optional[str]       # None | "retryable" | "non_retryable" — set by agent/nodes/failure_boundary.py on a per-domain failure, cleared by error_handler
 
     # ── Progress tracking ──────────────────────────────────────────────────
     completed_renewals: List[str]

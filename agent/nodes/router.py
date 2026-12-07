@@ -39,6 +39,7 @@ class PickNextDomainNode:
             "current_nonce": None,
             "retry_count": 0,
             "retry_delay_seconds": 5,
+            "failure_kind": None,
         }
 
 
@@ -71,12 +72,45 @@ def challenge_router(state: AgentState) -> str:
     After challenge_verifier: route to csr_generator (success) or
     error_handler (failure).
 
+    Success is gated POSITIVELY: only an order challenge_verifier marked
+    "ready", with no failure recorded, may proceed to csr_generator. Anything
+    else (no order, no status, a recorded failure) is a failure. The old
+    negative gate (fail only on "invalid") let an order with no usable
+    challenge reach csr_generator, which wrote a private key for a domain that
+    was never validated (task:2f27cd6c).
+
     Returns: "challenge_ok" | "challenge_failed"
     """
     order = state.get("current_order") or {}
-    if order.get("status") == "invalid":
-        return "challenge_failed"
-    return "challenge_ok"
+    if state.get("failure_kind") is None and order.get("status") == "ready":
+        return "challenge_ok"
+    return "challenge_failed"
+
+
+def step_router(state: AgentState) -> str:
+    """
+    After any other per-domain node: a recorded failure (failure_kind set by
+    agent/nodes/failure_boundary.py) goes to error_handler; otherwise the
+    pipeline continues. error_handler clears failure_kind, so a value seen here
+    is always this attempt's.
+
+    Returns: "step_ok" | "step_failed"
+    """
+    return "step_ok" if state.get("failure_kind") is None else "step_failed"
+
+
+def account_router(state: AgentState) -> str:
+    """
+    After acme_account_setup: continue into the domain loop only with an
+    account URL and something left to renew. AccountFailureBoundary empties
+    the queue into failed_renewals on failure, so the failure branch goes
+    straight to summary_reporter.
+
+    Returns: "account_ok" | "account_failed"
+    """
+    if state.get("acme_account_url") and state.get("pending_renewals"):
+        return "account_ok"
+    return "account_failed"
 
 
 def renewal_router(state: AgentState) -> str:

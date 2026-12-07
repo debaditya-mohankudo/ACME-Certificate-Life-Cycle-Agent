@@ -50,19 +50,23 @@
         "error_handler must set error_action to one of 'retry'|'skip'|'abort' before this router runs"
       ],
       "created_at": "2026-07-03T22:48:21.992190+00:00",
-      "description": "error_action_router reads the plain state field error_action (set directly by error_handler, not JSON-parsed) and follows it without re-gating: retry -> retry_scheduler; abort -> summary_reporter; skip (or a missing/unrecognized value, treated as skip) inlines domain_loop_router's decision -> next_domain (pick_next_domain) or all_done (summary_reporter).",
+      "description": "error_action_router reads the plain state field error_action (set directly by error_handler, not JSON-parsed) and follows it without re-gating: retry -> retry_scheduler; abort -> summary_reporter; skip (or a missing/unrecognized value, treated as skip) inlines domain_loop_router's decision -> next_domain (pick_next_domain) or all_done (summary_reporter). Upstream, challenge_router gates success positively (only failure_kind None and current_order.status == 'ready' -> challenge_ok), step_router sends any recorded failure_kind to error_handler, and account_router continues only with an account URL and a non-empty queue.",
       "evidence": [
         "agent/nodes/router.py:renewal_router",
         "agent/nodes/router.py:error_action_router",
         "agent/nodes/router.py:domain_loop_router",
-        "tests/test_retry_routing_graph.py"
+        "tests/test_retry_routing_graph.py",
+        "agent/nodes/router.py:challenge_router",
+        "agent/nodes/router.py:step_router",
+        "agent/nodes/router.py:account_router"
       ],
       "invariants": [
         "error_action must never be re-parsed from error_analysis prose",
         "error_handler is the single owner of the retry bound; the router never overrides a 'retry' (re-gating on retry_count < max_retries once turned the handler's last retry into a skip nobody recorded in failed_renewals, task:0b35f55f)",
-        "A skip never routes unconditionally to pick_next_domain: on an empty queue it no-ops and the same domain is re-ordered forever (task:0b35f55f); it returns all_done instead"
+        "A skip never routes unconditionally to pick_next_domain: on an empty queue it no-ops and the same domain is re-ordered forever (task:0b35f55f); it returns all_done instead",
+        "challenge_router never returns challenge_ok for a missing order, a missing/non-ready status, or a recorded failure_kind; a negative gate once sent an order with no usable challenge to csr_generator, which wrote a key for an unvalidated domain (task:2f27cd6c)"
       ],
-      "last_validated": "2026-12-07T02:35:42.949788+00:00",
+      "last_validated": "2026-12-07T03:09:32.031889+00:00",
       "module": "agent/nodes/router.py",
       "name": "acme-error-routing-triad",
       "related": [
@@ -198,13 +202,15 @@
       "description": "ChallengeSetupNode and ChallengeVerifierNode share module-level singletons (_standalone_server, _dns_provider) across the setup→verify→cleanup lifecycle for a single domain's challenge, since standalone HTTP server and DNS provider connections must persist between graph node invocations.",
       "evidence": [
         "agent/nodes/challenge.py",
-        "agent/nodes/challenge.py:_cleanup_challenge"
+        "agent/nodes/challenge.py:_cleanup_challenge",
+        "tests/test_failure_boundary_graph.py"
       ],
       "invariants": [
         "_standalone_server/_dns_provider are only non-None while a challenge is actively being served for the current domain",
-        "_cleanup_challenge always tears down the mode-appropriate resource (server stop, webroot file removal, or DNS TXT deletion) before returning control"
+        "_cleanup_challenge always tears down the mode-appropriate resource (server stop, webroot file removal, or DNS TXT deletion) before returning control",
+        "A raise anywhere in challenge_setup or challenge_verifier runs _cleanup_challenge before propagating, so a partial setup (bound port, some webroot tokens, some TXT records) never outlives a failed attempt (task:2f27cd6c)"
       ],
-      "last_validated": "2026-07-14T23:00:44.681391+00:00",
+      "last_validated": "2026-12-07T03:09:40.291537+00:00",
       "module": "agent/nodes/challenge.py",
       "name": "challenge-lifecycle-shared-module-state",
       "related": [
@@ -454,7 +460,7 @@
         "error_action_router can trust error_action is always one of retry/skip/abort after this node runs"
       ],
       "created_at": "2026-07-03T22:48:21.996818+00:00",
-      "description": "ErrorHandlerNode classifies errors as fatal (unauthorized, accountdoesnotexist, badkey, externalaccountrequired substrings) forcing abort regardless of retry_count, otherwise applies exponential backoff (capped 300s) until max_retries then skips.",
+      "description": "ErrorHandlerNode classifies errors as fatal (unauthorized, accountdoesnotexist, badkey, externalaccountrequired substrings) forcing abort regardless of retry_count; otherwise a failure_kind of 'non_retryable' (set by the failure boundary) skips at once; otherwise applies exponential backoff (capped 300s) until max_retries then skips. It always clears failure_kind.",
       "evidence": [
         "agent/nodes/error_handler.py:_is_fatal_error",
         "agent/nodes/error_handler.py:_error_handler_deterministic",
@@ -465,9 +471,11 @@
         "Fatal error patterns always force action='abort' regardless of retry_count/max_retries",
         "Backoff delay is capped at 300 seconds",
         "abort clears all pending_renewals and marks them failed, stopping the whole run",
-        "This node alone enforces the retry bound (retry while retry_count < max_retries, incrementing it), so a domain gets at most max_retries+1 newOrder attempts; every skip/abort records the domain in failed_renewals"
+        "This node alone enforces the retry bound (retry while retry_count < max_retries, incrementing it), so a domain gets at most max_retries+1 newOrder attempts; every skip/abort records the domain in failed_renewals",
+        "failure_kind == 'non_retryable' always skips (no newOrder retry), unless the error is fatal (abort)",
+        "error_handler always returns failure_kind=None, so the next attempt's step_router never sees a stale failure"
       ],
-      "last_validated": "2026-12-07T02:35:47.814192+00:00",
+      "last_validated": "2026-12-07T03:09:34.508388+00:00",
       "module": "agent/nodes/error_handler.py",
       "name": "error-handler-fatal-vs-retryable-classification",
       "related": [
@@ -483,16 +491,17 @@
         "Both nodes write current_nonce back into state after every ACME call so the next node in the chain reuses a fresh nonce instead of re-fetching one"
       ],
       "created_at": "2026-08-25T16:12:40.889159+00:00",
-      "description": "RFC 8555 SS7.4 order finalization is split across two nodes: OrderFinalizerNode submits the CSR and polls until a certificate_url appears on the order, then CertDownloaderNode separately POST-as-GETs that URL. Kept as two nodes (not one) so the graph can retry/observe each ACME round-trip independently, and because download is safely re-driveable (SS7.4.2: the certificate URL is stable and re-downloading returns the same cert) while finalize is not.",
+      "description": "RFC 8555 SS7.4 order finalization is split across two nodes: OrderFinalizerNode submits the CSR and polls until a certificate_url appears on the order, then CertDownloaderNode separately POST-as-GETs that URL. Kept as two nodes (not one) so the graph can observe each ACME round-trip independently, and because download is safely re-driveable (SS7.4.2: the certificate URL is stable and re-downloading returns the same cert) while finalize is not. Both are post-issuance: every failure in them is non_retryable and routes to error_handler, which skips the domain (a retry would re-order and issue a duplicate certificate).",
       "evidence": [
         "agent/nodes/finalizer.py:OrderFinalizerNode",
-        "agent/nodes/finalizer.py:CertDownloaderNode"
+        "agent/nodes/finalizer.py:CertDownloaderNode",
+        "agent/nodes/failure_boundary.py:domain_failure"
       ],
       "invariants": [
         "OrderFinalizerNode never itself downloads the certificate -- it only transitions current_order.status and sets certificate_url",
-        "A missing csr_der_hex or certificate_url is treated as a recoverable error (appended to error_log), never a raised exception"
+        "A missing csr_der_hex or certificate_url, or any failure of finalize/poll/download, is returned as domain_failure(retryable=False), never a raised exception, and routes to error_handler (task:2f27cd6c)"
       ],
-      "last_validated": "2026-08-25T16:12:40.889171+00:00",
+      "last_validated": "2026-12-07T03:09:37.979403+00:00",
       "module": "agent/nodes/finalizer.py",
       "name": "finalize-then-download-two-node-split",
       "related": []
@@ -704,6 +713,37 @@
         "ca-mismatch-advisory-detection"
       ]
     },
+    "per-domain-failure-boundary": {
+      "confidence": 0.9,
+      "contracts": [
+        "No exception from a per-domain node escapes graph.invoke; later domains are always attempted",
+        "domain_failure() is the only shape of a per-domain failure: error_log + failure_kind + current_nonce=None",
+        "The boundary is applied in agent/graph.py, not in the registry, so the revocation graph's shared nodes (AcmeAccountSetupNode, RetrySchedulerNode) are unaffected"
+      ],
+      "created_at": "2026-12-07T03:09:26.006625+00:00",
+      "description": "A failure in one domain's renewal fails that domain only (task:2f27cd6c). graph.py wraps each per-domain node listed in graph._BOUNDARY_NODES (name -> post_issuance) in FailureBoundary, which catches Exception and returns domain_failure(): an error_log entry with PEM blocks redacted, state['failure_kind'] ('retryable' for AcmeError/requests.RequestException/OSError, else 'non_retryable'), and current_nonce cleared. Nodes that detect a failure without raising (no authorizations, no usable challenge, no order, no CSR, no certificate URL) return the same domain_failure() shape. step_router sends any failure_kind to error_handler, which skips non_retryable, retries the rest within the bound, and always clears failure_kind. order_finalizer and cert_downloader are post-issuance: their failures are never retried, because a retry re-orders and would issue a duplicate certificate. storage_manager is not wrapped: it catches every exception itself and records the domain in failed_renewals directly (no retry). acme_account_setup is wrapped in AccountFailureBoundary: on an exception or a missing account URL it moves every pending domain into failed_renewals and account_router goes to summary_reporter.",
+      "evidence": [
+        "agent/nodes/failure_boundary.py:FailureBoundary",
+        "agent/nodes/failure_boundary.py:AccountFailureBoundary",
+        "agent/nodes/failure_boundary.py:domain_failure",
+        "agent/graph.py:_build_acme_graph",
+        "tests/test_failure_boundary_graph.py"
+      ],
+      "invariants": [
+        "Every error_log entry produced by the boundary or domain_failure() has PEM blocks (complete or truncated) replaced by '[redacted PEM]' and is capped at 500 chars",
+        "A post-issuance node's failure is always non_retryable regardless of exception type",
+        "An account failure never puts None in failed_renewals: it records the pending queue, not current_domain",
+        "failure_kind is set only by the boundary/domain_failure and cleared only by error_handler (pick_next_domain also resets it defensively)"
+      ],
+      "last_validated": "2026-12-07T03:13:01.506859+00:00",
+      "module": "agent/nodes/failure_boundary.py",
+      "name": "per-domain-failure-boundary",
+      "related": [
+        "acme-error-routing-triad",
+        "error-handler-fatal-vs-retryable-classification",
+        "renewal-graph-single-acme-topology"
+      ]
+    },
     "pick-next-domain-state-reset": {
       "confidence": 0.85,
       "contracts": [
@@ -778,7 +818,7 @@
         "A retry from error_handler re-enters order_initializer for the SAME domain via retry_scheduler, never via pick_next_domain"
       ],
       "created_at": "2026-12-07T02:51:50.907356+00:00",
-      "description": "build_graph() wires one fixed ACME renewal topology (scanner -> planner -> account -> per-domain order/challenge/csr/finalize/download/store loop -> reporter). No config value selects a different node set; the only build-time option is use_checkpointing (MemorySaver).",
+      "description": "build_graph() wires one fixed ACME renewal topology (scanner -> planner -> account -> per-domain order/challenge/csr/finalize/download/store loop -> reporter). No config value selects a different node set; the only build-time option is use_checkpointing (MemorySaver). Every per-domain node is wrapped in FailureBoundary and has a step_failed edge to error_handler (storage_manager records its own failures instead); acme_account_setup is wrapped in AccountFailureBoundary and routes account_failed -> summary_reporter (task:2f27cd6c).",
       "evidence": [
         "agent/graph.py:build_graph",
         "agent/graph.py:_build_acme_graph",
@@ -787,9 +827,11 @@
       ],
       "invariants": [
         "Every path ends at summary_reporter -> END; a skip of the last domain routes to all_done, never to pick_next_domain on an empty queue",
-        "The graph topology does not depend on config.settings: agent/graph.py does not import config"
+        "The graph topology does not depend on config.settings: agent/graph.py does not import config",
+        "Every per-domain step except storage_manager has a failure edge to error_handler; an exception never escapes graph.invoke",
+        "A failed acme_account_setup goes straight to summary_reporter with every pending domain recorded failed"
       ],
-      "last_validated": "2026-12-07T02:51:50.907379+00:00",
+      "last_validated": "2026-12-07T03:09:28.736446+00:00",
       "module": "agent/graph.py",
       "name": "renewal-graph-single-acme-topology",
       "related": []
@@ -913,6 +955,6 @@
     "extracted_at": "2026-07-04T03:55:16.785719+00:00",
     "last_reviewed": "2026-07-14T23:01:26.831965+00:00",
     "note": "validated at 537226e0c7be97d19517385e35523d0b6158c5c4; deep-corrected evidence for config.py/main.py/scanner.py/storage.py-derived concepts (drifted line ranges from AcmeConfig/SpiffeConfig split + CLI additions), fast-path bumped last_validated for concepts whose module had zero commits since prior extraction commit 4d79b09a1a0699e9807113c883511f6001034b73",
-    "updated_at": "2026-12-07T02:51:50.907439+00:00"
+    "updated_at": "2026-12-07T03:13:01.507036+00:00"
   }
 }

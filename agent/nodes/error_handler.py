@@ -3,8 +3,13 @@ error_handler node — analyze a renewal failure and decide: retry, skip, or abo
 
 Decision rules (deterministic):
 - Fatal ACME errors (unauthorized, account missing, bad key, EAB required) → abort
+- failure_kind == "non_retryable" (a bug-class exception, a post-issuance
+  failure, or a deterministic CA answer such as no usable challenge) → skip
 - retry_count < max_retries → retry with exponential backoff (cap 300s)
 - retry_count >= max_retries → skip domain
+
+error_handler is the only consumer of failure_kind and always clears it, so
+the next attempt's step_router never sees a stale failure (task:2f27cd6c).
 """
 from __future__ import annotations
 
@@ -41,8 +46,13 @@ class ErrorHandlerNode:
         max_retries = state.get("max_retries", 3)
         retry_delay = state.get("retry_delay_seconds", 5)
 
+        failure_kind = state.get("failure_kind")
+
         if _is_fatal_error(last_error):
             action = "abort"
+            new_delay = 0
+        elif failure_kind == "non_retryable":
+            action = "skip"
             new_delay = 0
         else:
             action, new_delay = _error_handler_deterministic(retry_count, max_retries, retry_delay)
@@ -62,6 +72,7 @@ class ErrorHandlerNode:
         updates: dict = {
             "error_analysis": analysis,
             "error_action": action,
+            "failure_kind": None,
             "messages": [],
         }
 
@@ -86,7 +97,10 @@ class ErrorHandlerNode:
             updates["retry_not_before"] = None
 
         else:  # skip
-            logger.warning("Error handler: SKIP domain %s (max retries reached)", domain)
+            logger.warning(
+                "Error handler: SKIP domain %s (%s)", domain,
+                "not retryable" if failure_kind == "non_retryable" else "max retries reached",
+            )
             updates["failed_renewals"] = state.get("failed_renewals", []) + [domain]
             updates["retry_not_before"] = None
 

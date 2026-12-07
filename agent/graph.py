@@ -7,39 +7,51 @@ Topology:
     → renewal_planner (LLM)
     → [conditional: no_renewals → summary_reporter → END]
     → acme_account_setup
+    → [conditional: account_failed → summary_reporter (every pending domain recorded failed)]
     → pick_next_domain          ← loop entry point
-    → order_initializer
-    → challenge_setup
+    → order_initializer         ─┐
+    → challenge_setup            │ each: [conditional: step_failed → error_handler]
     → challenge_verifier
-    → [conditional: challenge_failed → error_handler]
+    → [conditional: challenge_failed → error_handler  (success gated on status == "ready")]
          error_handler → [conditional: retry       → retry_scheduler → order_initializer
                                                      (SAME domain; pick_next_domain would
                                                       pop the next one and reset retry_count)
                                         next_domain → pick_next_domain   (skip, more pending)
                                         all_done    → summary_reporter   (skip, queue empty)
                                         abort       → summary_reporter]
-    → csr_generator
-    → order_finalizer
-    → cert_downloader
-    → storage_manager
+    → csr_generator             ─┐
+    → order_finalizer            │ each: [conditional: step_failed → error_handler]
+    → cert_downloader           ─┘
+    → storage_manager           (records its own failures; never raises)
     → domain_loop_router
     → [conditional: next_domain → pick_next_domain]
                    all_done   → summary_reporter
     → END
 
 Note: retry_scheduler applies backoff (time.sleep) before retrying. See: agent/nodes/retry_scheduler.py
+
+Failure boundary (task:2f27cd6c): every per-domain node is wrapped in
+FailureBoundary, so an exception becomes a domain failure (error_log +
+failure_kind) and never escapes graph.invoke; later domains are always
+attempted. order_finalizer and cert_downloader are post-issuance: their
+failures are never retried, because a retry re-orders and would issue a
+duplicate certificate. storage_manager (also post-issuance) records its own
+failures and never raises. See agent/nodes/failure_boundary.py.
 """
 from __future__ import annotations
 
 from langgraph.checkpoint.memory import MemorySaver
 from langgraph.graph import END, START, StateGraph
 
+from agent.nodes.failure_boundary import AccountFailureBoundary, FailureBoundary
 from agent.nodes.registry import get_node
 from agent.nodes.router import (
+    account_router,
     challenge_router,
     domain_loop_router,
     error_action_router,
     renewal_router,
+    step_router,
 )
 from agent.state import AgentState
 
@@ -81,7 +93,12 @@ def _build_acme_graph(builder: StateGraph) -> None:
         "summary_reporter",
     ]
     for node_name in acme_nodes:
-        builder.add_node(node_name, get_node(node_name))
+        node = get_node(node_name)
+        if node_name == "acme_account_setup":
+            node = AccountFailureBoundary(node)
+        elif node_name in _BOUNDARY_NODES:
+            node = FailureBoundary(node_name, node, post_issuance=_BOUNDARY_NODES[node_name])
+        builder.add_node(node_name, node)
 
     builder.add_edge(START, "certificate_scanner")
     builder.add_edge("certificate_scanner", "renewal_planner")
@@ -96,14 +113,38 @@ def _build_acme_graph(builder: StateGraph) -> None:
         },
     )
 
-    builder.add_edge("acme_account_setup", "pick_next_domain")
+    # A failed account setup has already recorded every pending domain failed.
+    builder.add_conditional_edges(
+        "acme_account_setup",
+        account_router,
+        {
+            "account_ok": "pick_next_domain",
+            "account_failed": "summary_reporter",
+        },
+    )
 
     # pick_next_domain feeds into the per-domain renewal pipeline
     builder.add_edge("pick_next_domain", "order_initializer")
-    builder.add_edge("order_initializer", "challenge_setup")
-    builder.add_edge("challenge_setup", "challenge_verifier")
 
-    # After challenge verification: success or failure
+    # Every per-domain step: a recorded failure goes to error_handler.
+    builder.add_conditional_edges(
+        "order_initializer",
+        step_router,
+        {
+            "step_ok": "challenge_setup",
+            "step_failed": "error_handler",
+        },
+    )
+    builder.add_conditional_edges(
+        "challenge_setup",
+        step_router,
+        {
+            "step_ok": "challenge_verifier",
+            "step_failed": "error_handler",
+        },
+    )
+
+    # After challenge verification: success only on a "ready" order
     builder.add_conditional_edges(
         "challenge_verifier",
         challenge_router,
@@ -114,9 +155,30 @@ def _build_acme_graph(builder: StateGraph) -> None:
     )
 
     # Happy path: CSR → finalize → download → store
-    builder.add_edge("csr_generator", "order_finalizer")
-    builder.add_edge("order_finalizer", "cert_downloader")
-    builder.add_edge("cert_downloader", "storage_manager")
+    builder.add_conditional_edges(
+        "csr_generator",
+        step_router,
+        {
+            "step_ok": "order_finalizer",
+            "step_failed": "error_handler",
+        },
+    )
+    builder.add_conditional_edges(
+        "order_finalizer",
+        step_router,
+        {
+            "step_ok": "cert_downloader",
+            "step_failed": "error_handler",
+        },
+    )
+    builder.add_conditional_edges(
+        "cert_downloader",
+        step_router,
+        {
+            "step_ok": "storage_manager",
+            "step_failed": "error_handler",
+        },
+    )
 
     # After storage: loop router decides next domain or done
     builder.add_conditional_edges(
@@ -153,6 +215,21 @@ def _build_acme_graph(builder: StateGraph) -> None:
     builder.add_edge("summary_reporter", END)
 
 
+# Per-domain nodes wrapped in FailureBoundary -> post_issuance. From the
+# finalize POST onwards a certificate may already exist, so a failure there is
+# never retried (a retry re-orders and would issue a duplicate). storage_manager
+# is not listed: it catches every exception itself and records the domain in
+# failed_renewals directly, so a wrapper around it could never fire.
+_BOUNDARY_NODES: dict[str, bool] = {
+    "order_initializer": False,
+    "challenge_setup": False,
+    "challenge_verifier": False,
+    "csr_generator": False,
+    "order_finalizer": True,
+    "cert_downloader": True,
+}
+
+
 def initial_state(
     managed_domains: list[str],
     cert_store_path: str = "./certs",
@@ -181,6 +258,7 @@ def initial_state(
         "renewal_plan": None,
         "error_analysis": None,
         "error_action": None,
+        "failure_kind": None,
         "completed_renewals": [],
         "failed_renewals": [],
         "error_log": [],

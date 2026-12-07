@@ -5,13 +5,17 @@ All functions are pure state-dict → str (or dict) — no mocking required.
 """
 from __future__ import annotations
 
+import pytest
+
 from agent.nodes.router import (
     PickNextDomainNode,
+    account_router,
     challenge_router,
     domain_loop_router,
     error_action_router,
     pick_next_domain,
     renewal_router,
+    step_router,
 )
 
 
@@ -90,12 +94,41 @@ def test_challenge_router_ready_status_returns_ok():
     assert challenge_router(state) == "challenge_ok"
 
 
-def test_challenge_router_no_order_returns_ok():
-    assert challenge_router({"current_order": None}) == "challenge_ok"
+# Success is gated positively (task:2f27cd6c). These two once asserted
+# "challenge_ok": a verifier that returned only an error_log, with no order
+# status, sent an unvalidated domain on to csr_generator.
+def test_challenge_router_no_order_returns_failed():
+    assert challenge_router({"current_order": None}) == "challenge_failed"
 
 
-def test_challenge_router_no_key_returns_ok():
-    assert challenge_router({}) == "challenge_ok"
+def test_challenge_router_no_key_returns_failed():
+    assert challenge_router({}) == "challenge_failed"
+
+
+@pytest.mark.parametrize("status", ["pending", "valid", "processing", None])
+def test_challenge_router_only_ready_is_ok(status):
+    assert challenge_router({"current_order": {"status": status}}) == "challenge_failed"
+
+
+def test_challenge_router_ready_with_recorded_failure_returns_failed():
+    state = {"current_order": {"status": "ready"}, "failure_kind": "retryable"}
+    assert challenge_router(state) == "challenge_failed"
+
+
+# ─── step_router / account_router ─────────────────────────────────────────────
+
+
+def test_step_router_follows_failure_kind():
+    assert step_router({}) == "step_ok"
+    assert step_router({"failure_kind": None}) == "step_ok"
+    assert step_router({"failure_kind": "retryable"}) == "step_failed"
+    assert step_router({"failure_kind": "non_retryable"}) == "step_failed"
+
+
+def test_account_router_needs_url_and_pending():
+    assert account_router({"acme_account_url": "u", "pending_renewals": ["a"]}) == "account_ok"
+    assert account_router({"acme_account_url": None, "pending_renewals": ["a"]}) == "account_failed"
+    assert account_router({"acme_account_url": "u", "pending_renewals": []}) == "account_failed"
 
 
 # ─── renewal_router ───────────────────────────────────────────────────────────

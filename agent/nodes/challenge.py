@@ -17,6 +17,7 @@ from typing import TYPE_CHECKING, Generator
 from acme import jws as jwslib
 from acme.client import AcmeError, make_client
 from acme.dns_challenge import make_dns_provider
+from agent.nodes.failure_boundary import domain_failure
 from acme.http_challenge import (
     StandaloneHttpChallenge,
     remove_webroot_challenge,
@@ -56,11 +57,25 @@ class ChallengeSetupNode:
         setup (ACME CAs validate one at a time sequentially); webroot and dns
         modes set up all challenges up front.
         """
-        global _standalone_server, _dns_provider
-
         order = state.get("current_order")
         if not order:
-            return {"error_log": state.get("error_log", []) + ["challenge_setup: no current_order in state"]}
+            return domain_failure(
+                state, f"challenge_setup: no current_order in state for {state.get('current_domain')}",
+                retryable=False,
+            )
+
+        try:
+            self._serve(order)
+        except BaseException:
+            # Whatever was set up before the failure (a bound port, some
+            # webroot tokens, some TXT records) must not outlive this attempt.
+            _cleanup_challenge(state)
+            raise
+        return {}  # No state changes — challenge infrastructure is live
+
+    @staticmethod
+    def _serve(order) -> None:
+        global _standalone_server, _dns_provider
 
         mode = config.settings.HTTP_CHALLENGE_MODE
         challenge_tokens = order["challenge_tokens"]
@@ -99,8 +114,6 @@ class ChallengeSetupNode:
                 challenge_tokens[0],
             )
 
-        return {}  # No state changes — challenge infrastructure is live
-
 
 class ChallengeVerifierNode:
     """Callable challenge verifier implementation."""
@@ -117,11 +130,24 @@ class ChallengeVerifierNode:
 
         Returns updates to: current_order (status), current_nonce, error_log.
         """
-        global _standalone_server
-
         order = state.get("current_order")
         if not order:
-            return {"error_log": state.get("error_log", []) + ["challenge_verifier: no current_order in state"]}
+            return domain_failure(
+                state, f"challenge_verifier: no current_order in state for {state.get('current_domain')}",
+                retryable=False,
+            )
+
+        try:
+            return self._verify(state, order)
+        except BaseException:
+            # A raise mid-verification (directory, authorization fetch,
+            # challenge response) must still tear down the challenge.
+            _cleanup_challenge(state)
+            raise
+
+    @staticmethod
+    def _verify(state: AgentState, order) -> dict:
+        global _standalone_server
 
         account_key = jwslib.load_account_key(state["account_key_path"])
         account_url = state["acme_account_url"]

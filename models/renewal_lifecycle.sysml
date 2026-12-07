@@ -26,7 +26,22 @@ package RenewalLifecycle {
          * contrast, makes the same nextDomain/allDone decision a successful
          * store makes, with no wait. It must not go to pickNextDomain
          * unconditionally either: on an empty queue pickNextDomain is a no-op
-         * and the same domain would be re-ordered forever. */
+         * and the same domain would be re-ordered forever.
+         *
+         * EVERY PER-DOMAIN STEP HAS A FAILURE EDGE (task:2f27cd6c). Before,
+         * only challengeVerifier could reach errorHandler; an exception in
+         * any other step escaped the graph and the remaining domains were
+         * never attempted. Now orderInitializer, challengeSetup, csrGenerator,
+         * orderFinalizer and certDownloader each route stepFailed ->
+         * errorHandler (the *Failed transitions below), driven by the
+         * failure_kind field the failure boundary sets. Steps from the
+         * finalize POST onwards are post-issuance: errorHandler skips rather
+         * than retries them, because a retry re-orders and would issue a
+         * duplicate certificate. storageManager records its own failures and
+         * has no failure edge. challengeOk is gated positively: only an order
+         * marked ready proceeds to csrGenerator. A failed acmeAccountSetup
+         * records every pending domain failed and goes straight to
+         * summaryReporter (accountFailed): there is no domain to retry. */
 
     state def RenewalLifecycle {
         doc /* One run of the renewal agent, from scan to report. A loop over
@@ -69,6 +84,10 @@ package RenewalLifecycle {
             first acmeAccountSetup
             then pickNextDomain;
 
+        transition accountFailed
+            first acmeAccountSetup
+            then summaryReporter;
+
         transition pickDomainToOrder
             first pickNextDomain
             then orderInitializer;
@@ -77,9 +96,17 @@ package RenewalLifecycle {
             first orderInitializer
             then challengeSetup;
 
+        transition orderFailed
+            first orderInitializer
+            then errorHandler;
+
         transition challengeSetupToVerifier
             first challengeSetup
             then challengeVerifier;
+
+        transition challengeSetupFailed
+            first challengeSetup
+            then errorHandler;
 
         transition challengeOk
             first challengeVerifier
@@ -93,13 +120,25 @@ package RenewalLifecycle {
             first csrGenerator
             then orderFinalizer;
 
+        transition csrFailed
+            first csrGenerator
+            then errorHandler;
+
         transition finalizerToDownloader
             first orderFinalizer
             then certDownloader;
 
+        transition finalizeFailed
+            first orderFinalizer
+            then errorHandler;
+
         transition downloaderToStorage
             first certDownloader
             then storageManager;
+
+        transition downloadFailed
+            first certDownloader
+            then errorHandler;
 
         transition nextDomain
             first storageManager
