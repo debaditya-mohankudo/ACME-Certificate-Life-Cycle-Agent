@@ -1,7 +1,9 @@
 """
-csr_generator node — generate an RSA private key and CSR (key size from
-settings.DOMAIN_KEY_SIZE) for the current domain, storing the key PEM in the
-cert directory with atomic writes.
+csr_generator node — generate a private key (RSA or ECC, per settings) and CSR
+for the current domain, staging the key PEM under certs/.staging/<domain>/
+with atomic writes. The live certs/<domain>/privkey.pem is never touched here:
+storage_manager publishes the staged key together with the new certificate
+(task:fc923093).
 
 The CSR is DER-encoded (RFC 8555 §7.4 requires DER for POST /finalize) and
 stored as a hex string in AgentState so it can be serialised safely through
@@ -9,14 +11,11 @@ LangGraph checkpoints.  The private key never enters state.
 """
 from __future__ import annotations
 
-from pathlib import Path
-
 import config
 from acme.crypto import create_csr, generate_ec_key, generate_rsa_key, private_key_to_pem
 from agent.nodes.failure_boundary import domain_failure
 from agent.state import AgentState
-from storage.atomic import atomic_write_text
-from storage.filesystem import sanitize_domain_for_path
+from storage.filesystem import write_staged_key
 
 from logger import logger
 
@@ -31,15 +30,14 @@ class CsrGeneratorNode:
         """
         Generate a domain private key and CSR.
 
-        Saves privkey.pem to the cert directory (mode 0o600) so storage_manager
-        can find it after finalization.
+        Stages privkey.pem (mode 0o600) under certs/.staging/<domain>/ so
+        storage_manager can publish it with the certificate after
+        finalization. A failure anywhere after this leaves the live key and
+        certificate untouched.
 
         Returns updates to: current_order (csr_der stored as hex in state),
                             error_log on failure.
         """
-        import os
-        import stat
-
         domain = state["current_domain"]
         if not domain:
             return domain_failure(state, "csr_generator called with no current_domain", retryable=False)
@@ -54,16 +52,11 @@ class CsrGeneratorNode:
             key_size = config.settings.DOMAIN_KEY_SIZE
             logger.info("Generating RSA-%d key and CSR for %s", key_size, domain)
             domain_key = generate_rsa_key(key_size=key_size)
-        key_pem = private_key_to_pem(domain_key)
-
-        safe_domain = sanitize_domain_for_path(domain)
-        key_dir = Path(cert_store_path) / safe_domain
-        key_path = key_dir / "privkey.pem"
-        atomic_write_text(key_path, key_pem)
-        os.chmod(key_path, stat.S_IRUSR | stat.S_IWUSR)  # 0o600
-        logger.info("Private key written to %s", key_path)
-
         csr_der = create_csr(domain_key, domain)
+
+        # Staged only once the CSR exists, so a create_csr failure writes nothing.
+        key_path = write_staged_key(cert_store_path, domain, private_key_to_pem(domain_key))
+        logger.info("Private key staged at %s", key_path)
 
         order = state.get("current_order") or {}
         updated_order = {**order, "csr_der_hex": csr_der.hex()}

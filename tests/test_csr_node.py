@@ -36,9 +36,9 @@ def test_csr_generator_uses_configured_domain_key_size(monkeypatch, tmp_path):
 
         assert captured["key_size"] == 3072
         assert result["current_order"]["csr_der_hex"] == "0102"
-        key_path = tmp_path / "api.example.com" / "privkey.pem"
-        assert key_path.exists()
+        key_path = tmp_path / ".staging" / "api.example.com" / "privkey.pem"
         assert key_path.read_text() == "FAKE-PEM"
+        assert not (tmp_path / "api.example.com").exists(), "the live path is never written by csr_generator"
     finally:
         config.settings = original_settings
 
@@ -71,8 +71,8 @@ def test_csr_generator_uses_configured_ecc_curve(monkeypatch, tmp_path):
 
         assert captured["curve_name"] == "secp384r1"
         assert result["current_order"]["csr_der_hex"] == "0a0b"
-        key_path = tmp_path / "api.example.com" / "privkey.pem"
-        assert key_path.exists()
+        key_path = tmp_path / ".staging" / "api.example.com" / "privkey.pem"
         assert key_path.read_text() == "FAKE-EC-PEM"
+        assert not (tmp_path / "api.example.com").exists(), "the live path is never written by csr_generator"
     finally:
         config.settings = original_settings

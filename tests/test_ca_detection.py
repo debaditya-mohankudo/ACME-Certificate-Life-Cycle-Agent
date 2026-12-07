@@ -271,10 +271,12 @@ class TestDetectCaForDomain:
 
 
 class TestWriteCertFilesCAProvider:
-    def test_ca_provider_written_to_metadata(self, tmp_path: Path):
+    def test_ca_provider_written_to_metadata(self, tmp_path: Path, monkeypatch):
         from storage import filesystem as fs
 
         domain = "example.com"
+        fs.write_staged_key(str(tmp_path), domain, "FAKE-KEY")
+        monkeypatch.setattr(fs, "_cert_matches_key", lambda _c, _k: True)
         # Build a minimal PEM that parse_expiry can parse
         pem = _build_cert("Let's Encrypt")
         fs.write_cert_files(
@@ -282,24 +284,24 @@ class TestWriteCertFilesCAProvider:
             domain=domain,
             cert_pem=pem,
             chain_pem="",
-            privkey_pem="",
             acme_order_url="https://acme.example.com/order/1",
             ca_provider="letsencrypt",
         )
         meta = json.loads((tmp_path / domain / "metadata.json").read_text())
         assert meta["ca_provider"] == "letsencrypt"
 
-    def test_ca_provider_defaults_to_empty_string(self, tmp_path: Path):
+    def test_ca_provider_defaults_to_empty_string(self, tmp_path: Path, monkeypatch):
         from storage import filesystem as fs
 
         domain = "example.com"
+        fs.write_staged_key(str(tmp_path), domain, "FAKE-KEY")
+        monkeypatch.setattr(fs, "_cert_matches_key", lambda _c, _k: True)
         pem = _build_cert("DigiCert Inc")
         meta = fs.write_cert_files(
             cert_store_path=str(tmp_path),
             domain=domain,
             cert_pem=pem,
             chain_pem="",
-            privkey_pem="",
         )
         assert meta["ca_provider"] == ""
 

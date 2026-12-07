@@ -483,7 +483,7 @@ write → temp file in same dir
 
 Covered files:
 - `cert.pem`, `chain.pem`, `fullchain.pem`, `metadata.json` — via `storage/filesystem.py:_write()`
-- `privkey.pem` (domain key) — via `agent/nodes/csr.py:csr_generator()`
+- `privkey.pem` (domain key) — staged via `agent/nodes/csr.py:csr_generator()`, published by `storage/filesystem.py:publish_staged_version()`
 - `account.key` — via `acme/jws.py:save_account_key()`
 
 A crash at any point in the write sequence leaves the **previous file intact**. There is no state where a corrupt half-written file is visible to readers.
@@ -518,7 +518,7 @@ The only operation that is **not** replay-safe is the nonce: every signed ACME r
 | `order_initializer` | ✅ Yes | Creates new order or returns existing; both valid |
 | `challenge_setup` | ✅ Yes | Writing challenge token file is idempotent (atomic overwrite) |
 | `challenge_verifier` | ✅ Yes | Re-posting challenge response is safe; CA re-validates |
-| `csr_generator` | ⚠️ Partial | Generates a new key on each call; key is overwritten atomically |
+| `csr_generator` | ⚠️ Partial | Generates a new key on each call; the staged key is replaced, the live key is never touched |
 | `order_finalizer` | ✅ Yes | `finalize` on a `valid` order is a no-op on the CA side |
 | `cert_downloader` | ✅ Yes | Certificate URL is stable; re-downloading returns same cert |
 | `storage_manager` | ✅ Yes | Atomic writes; re-running overwrites cleanly without corruption |
@@ -526,7 +526,7 @@ The only operation that is **not** replay-safe is the nonce: every signed ACME r
 | `retry_scheduler` | ✅ Yes | Waits for scheduled retry time; safe to repeat |
 | `summary_reporter` | ✅ Yes | LLM call; no side effects |
 
-**csr_generator note:** Generating a new domain private key on replay is intentional. A fresh key is cryptographically safer than reusing a key from a previous failed run. The old `privkey.pem` is overwritten atomically so no corruption window exists.
+**csr_generator note:** Generating a new domain private key on replay is intentional. A fresh key is cryptographically safer than reusing a key from a previous failed run. The key is staged in `certs/.staging/<domain>/`, not the live directory, so a replay or failure before storage leaves the live key and certificate untouched; storage_manager publishes key and certificate together with one symlink swap (task:fc923093).
 
 ---
 

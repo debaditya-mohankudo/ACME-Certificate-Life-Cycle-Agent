@@ -240,7 +240,9 @@ def test_grooming_probe_scenarios(harness, monkeypatch, tmp_path, mode):
     assert reported, "the run must reach summary_reporter"
     certs = Path(tmp_path / "certs")
     assert not (certs / FAILING / "privkey.pem").exists(), "no key for an unvalidated domain"
-    assert (certs / OTHER / "privkey.pem").exists()
+    assert not (certs / ".staging" / FAILING / "privkey.pem").exists(), "no key for an unvalidated domain"
+    # storage_manager is faked here, so b.test's key stays staged (task:fc923093).
+    assert (certs / ".staging" / OTHER / "privkey.pem").exists()
     # A ConnectionError is retried; a missing challenge is the CA's fixed answer.
     assert calls.count(FAILING) == (MAX_RETRIES + 1 if mode == "raise" else 1)
 
@@ -411,3 +413,60 @@ def test_error_handler_skips_non_retryable_and_clears_failure_kind():
     result = error_handler({**state, "failure_kind": RETRYABLE})
     assert result["error_action"] == "retry"
     assert result["failure_kind"] is None
+
+
+# ─── task:fc923093: a failure after csr_generator leaves the live pair ─────
+
+
+@pytest.mark.parametrize("failing_node", POST_ISSUANCE)
+def test_failure_after_csr_leaves_live_key_and_cert_unchanged(
+    harness, monkeypatch, tmp_path, caplog, capsys, failing_node
+):
+    """
+    Real csr_generator and storage_manager run. a.test already has a live
+    key+cert (pre-fc923093 layout) and fails after its CSR; its live files
+    must be byte-identical afterwards. b.test renews, and what it publishes
+    is a key the certificate actually certifies. No PEM key reaches a log.
+    """
+    from agent.nodes.storage import StorageManagerNode
+    from storage import filesystem as fs
+    from tests.test_cert_publish import _cert_for, _seed_legacy_pair
+
+    install, run, _attempts = harness
+    certs = tmp_path / "certs"
+    old_key, old_cert = _seed_legacy_pair(certs, FAILING)
+    monkeypatch.setattr(config.settings, "KEY_TYPE", "ecc")
+
+    def download(s):
+        key_pem = fs.staged_key_path(s["cert_store_path"], s["current_domain"]).read_text()
+        return {"current_order": {**s["current_order"], "full_chain_pem": _cert_for(key_pem, s["current_domain"])}}
+
+    def failing(behaviour):
+        def node(s):
+            if s["current_domain"] == FAILING:
+                raise RuntimeError("CA said no")
+            return behaviour(s)
+        return _fake(node)
+
+    install("csr_generator", CsrGeneratorNode)
+    install("order_finalizer", _fake(lambda s: {}))
+    install("cert_downloader", _fake(download))
+    install(failing_node, failing(download if failing_node == "cert_downloader" else (lambda s: {})))
+    install("storage_manager", StorageManagerNode)
+
+    final, _, _ = run()
+
+    assert FAILING in final["failed_renewals"]
+    assert final["completed_renewals"] == [OTHER]
+    live = certs / FAILING
+    assert (live / "privkey.pem").read_text() == old_key
+    assert (live / "cert.pem").read_text() == old_cert
+
+    other_key = (certs / OTHER / "privkey.pem").read_text()
+    other_cert = (certs / OTHER / "cert.pem").read_text()
+    assert (certs / OTHER).is_symlink()
+    assert fs._cert_matches_key(other_cert, other_key.encode())
+
+    logged = caplog.text + "".join(capsys.readouterr())
+    assert "PRIVATE KEY" not in logged
+    assert "PRIVATE KEY" not in repr(final)

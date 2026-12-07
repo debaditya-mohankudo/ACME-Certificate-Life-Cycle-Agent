@@ -5,13 +5,16 @@ Splits the full PEM chain from DigiCert into:
   cert.pem      — leaf certificate (first PEM block)
   chain.pem     — intermediate CA chain (remaining PEM blocks)
   fullchain.pem — cert + chain concatenated
-  privkey.pem   — already written by csr_generator (just chmod check)
+  privkey.pem   — staged by csr_generator; published with the cert
   metadata.json — issued_at, expires_at, acme_order_url
+
+All of it is assembled in certs/.staging/<domain>/ and published with one
+atomic symlink swap (storage.filesystem.publish_staged_version), so the live
+key and certificate change together or not at all (task:fc923093).
 """
 from __future__ import annotations
 
 import config
-from pathlib import Path
 
 from storage import filesystem as fs
 from agent.nodes.failure_boundary import redact
@@ -64,16 +67,13 @@ class StorageManagerNode:
 
         cert_pem, chain_pem = _split_pem_chain(full_chain_pem)
 
-        safe_domain = fs.sanitize_domain_for_path(domain)
-        privkey_path = Path(cert_store_path) / safe_domain / "privkey.pem"
-        if not privkey_path.exists():
-            error = f"storage_manager: privkey.pem not found for {domain}"
+        if not fs.staged_key_path(cert_store_path, domain).exists():
+            error = f"storage_manager: staged privkey.pem not found for {domain}"
             logger.error(error)
             return {
                 "failed_renewals": state.get("failed_renewals", []) + [domain],
                 "error_log": state.get("error_log", []) + [error],
             }
-        privkey_pem = privkey_path.read_text()
 
         try:
             metadata = fs.write_cert_files(
@@ -81,7 +81,6 @@ class StorageManagerNode:
                 domain=domain,
                 cert_pem=cert_pem,
                 chain_pem=chain_pem,
-                privkey_pem=privkey_pem,
                 acme_order_url=order.get("order_url", ""),
                 ca_provider=config.settings.CA_PROVIDER,
             )

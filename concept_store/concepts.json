@@ -106,7 +106,7 @@
         "callers never write cert-store files with open()/write_text() directly -- storage.filesystem._write is the only writer and it delegates here"
       ],
       "created_at": "2026-08-31T05:47:12.282476+00:00",
-      "description": "Every write into the certificate store goes through atomic_write_text / atomic_write_bytes: create a temp file (prefix .{name}. suffix .tmp) in the SAME directory as the target, write, flush, os.fsync the fd, then os.replace() onto the target -- an atomic rename on POSIX. A crash mid-write leaves the previous file fully intact; a half-written PEM is never visible to a reader. On any exception the temp file is unlinked and the error re-raised, so no .tmp debris survives a failure. The temp file must be in the same directory (not tempfile's default) because os.replace is only atomic within one filesystem. This is the code behind CLAUDE.md's 'write nothing halfway' principle. storage/filesystem.py:write_cert_files routes all five artefacts (cert.pem, chain.pem, fullchain.pem, privkey.pem, metadata.json) through the private _write wrapper, and chmods privkey.pem to 0o600 immediately after its atomic write.",
+      "description": "Every file write into the certificate store goes through atomic_write_text / atomic_write_bytes: create a temp file (prefix .{name}. suffix .tmp) in the SAME directory as the target, write, flush, os.fsync the fd, then os.replace() onto the target -- an atomic rename on POSIX. A crash mid-write leaves the previous file fully intact; a half-written PEM is never visible to a reader. On any exception the temp file is unlinked and the error re-raised, so no .tmp debris survives a failure. The temp file must be in the same directory (not tempfile's default) because os.replace is only atomic within one filesystem. This is per-FILE atomicity; the per-CERT guarantee (key and cert change together) is publish_staged_version's job (concept staged-key-versioned-symlink-publish).",
       "evidence": [
         "storage/atomic.py:atomic_write_text",
         "storage/atomic.py:atomic_write_bytes",
@@ -117,12 +117,13 @@
         "the temp file is created in path.parent, never the system temp dir -- os.replace is atomic only within a single filesystem",
         "os.fsync is called on the fd before os.replace, so the rename never publishes data still sitting in the page cache",
         "on any write error the temp file is os.unlink'd before the exception propagates -- a failed write leaves neither a partial target nor .tmp debris",
-        "atomicity is per-file, not per-cert: write_cert_files writes its five files through separate atomic_write calls, so a crash between them can leave a new cert.pem beside an old privkey.pem",
-        "privkey.pem is chmod'd 0o600 in write_cert_files right after _write returns -- there is a brief window where it exists at the mkstemp default mode"
+        "atomicity here is per-file only: files written into the live store by separate atomic_write calls could still blend, which is why renewal writes into .staging/<domain>/ and publishes the set with one symlink swap instead (task:fc923093)",
+        "tempfile.mkstemp creates the temp file at mode 0o600 and os.replace keeps it, so every atomically written file (key and cert alike) lands at 0o600 with no window at a wider mode; explicit chmod(0o600) calls after it are documentation, not a race fix"
       ],
-      "last_validated": "2026-08-31T05:47:12.282476+00:00",
+      "last_validated": "2026-12-07T03:55:09.806411+00:00",
       "module": "storage/atomic.py",
-      "name": "atomic-write-tmp-fsync-rename"
+      "name": "atomic-write-tmp-fsync-rename",
+      "related": []
     },
     "authorization-already-valid-skip": {
       "confidence": 0.85,
@@ -447,18 +448,22 @@
     "domain-privkey-never-in-state": {
       "confidence": 0.85,
       "contracts": [
-        "storage_manager can read privkey.pem from disk after CSR generation completes"
+        "storage_manager finds the key at storage.filesystem.staged_key_path(cert_store_path, domain); the node itself never reads key content -- write_cert_files loads it only to compare public keys with the leaf"
       ],
       "created_at": "2026-07-03T22:48:21.994659+00:00",
-      "description": "CsrGeneratorNode writes the generated domain private key directly to disk (mode 0o600) and only stores the CSR DER (hex-encoded) in state; the private key itself never passes through AgentState/checkpoints.",
+      "description": "CsrGeneratorNode stages the generated domain private key on disk at certs/.staging/<domain>/privkey.pem (mode 0o600, via storage.filesystem.write_staged_key, only after create_csr succeeds) and stores only the CSR DER (hex-encoded) in state; the private key itself never passes through AgentState/checkpoints or logs, and the live certs/<domain>/privkey.pem is never written by this node.",
       "evidence": [
-        "agent/nodes/csr.py:CsrGeneratorNode.run"
+        "agent/nodes/csr.py:CsrGeneratorNode.run",
+        "storage/filesystem.py:write_staged_key",
+        "storage/filesystem.py:staged_key_path"
       ],
       "invariants": [
         "Domain private key file permissions are always set to 0o600 immediately after write",
-        "Domain private key content never appears in AgentState"
+        "Domain private key content never appears in AgentState",
+        "csr_generator never writes the live certs/<domain>/ path; a failure after it leaves the live key and cert unchanged (tests/test_failure_boundary_graph.py::test_failure_after_csr_leaves_live_key_and_cert_unchanged)",
+        "write_staged_key removes any leftover staging directory first, so staging never mixes files from two attempts; a failed renewal leaves the staged key (0o600) until the next attempt wipes it or a publish consumes it"
       ],
-      "last_validated": "2026-07-14T23:00:44.681391+00:00",
+      "last_validated": "2026-12-07T03:55:14.575322+00:00",
       "module": "agent/nodes/csr.py",
       "name": "domain-privkey-never-in-state",
       "related": [
@@ -982,6 +987,34 @@
         "cli-command-registry-dispatch",
         "mcp-temporary-settings-override-contextmanager"
       ]
+    },
+    "staged-key-versioned-symlink-publish": {
+      "confidence": 0.9,
+      "contracts": [
+        "write_cert_files raises FileNotFoundError when no key is staged and ValueError when the leaf's public key is not the staged key's; both leave the live pair untouched and storage_manager records a failed renewal",
+        "web servers keep reading certs/<domain>/fullchain.pem and privkey.pem; the path resolves through the symlink",
+        "cert_dir() is a pure path function and creates nothing, so no real directory is planted where the symlink must go"
+      ],
+      "created_at": "2026-12-07T03:55:20.848342+00:00",
+      "description": "The live certs/<domain> is a relative symlink to .versions/<domain>/<n>/. write_cert_files writes cert/chain/fullchain/metadata into .staging/<domain>/ beside the staged key, refuses unless the leaf certifies that key, then publish_staged_version renames staging to .versions/<domain>/<n> (n = 1 + highest integer) and os.replace's a fresh relative symlink onto certs/<domain>. That single replace is the only moment a reader's view changes, so key and cert change together or not at all (task:fc923093, design A chosen by the user).",
+      "evidence": [
+        "storage/filesystem.py:write_cert_files",
+        "storage/filesystem.py:publish_staged_version",
+        "storage/filesystem.py:_cert_matches_key",
+        "tests/test_cert_publish.py"
+      ],
+      "invariants": [
+        "a legacy real directory at certs/<domain> is renamed to .versions/<domain>/legacy immediately before the swap and renamed back if the swap raises; a hard crash between those two renames (once per domain) leaves certs/<domain> missing until the next publish -- the one window not closed",
+        "after a successful swap only the new version and the previously live one are kept; older versions and their private keys are deleted, and a prune failure is logged, never fails the renewal",
+        "staging and versions directories live under cert_store_path, so the staging->version rename and the symlink replace are same-filesystem atomic renames; directories are fsync'd after each"
+      ],
+      "last_validated": "2026-12-07T03:55:20.848358+00:00",
+      "module": "storage/filesystem.py",
+      "name": "staged-key-versioned-symlink-publish",
+      "related": [
+        "atomic-write-tmp-fsync-rename",
+        "domain-privkey-never-in-state"
+      ]
     }
   },
   "meta": {
@@ -989,6 +1022,6 @@
     "extracted_at": "2026-07-04T03:55:16.785719+00:00",
     "last_reviewed": "2026-07-14T23:01:26.831965+00:00",
     "note": "validated at 537226e0c7be97d19517385e35523d0b6158c5c4; deep-corrected evidence for config.py/main.py/scanner.py/storage.py-derived concepts (drifted line ranges from AcmeConfig/SpiffeConfig split + CLI additions), fast-path bumped last_validated for concepts whose module had zero commits since prior extraction commit 4d79b09a1a0699e9807113c883511f6001034b73",
-    "updated_at": "2026-12-07T03:21:33.862627+00:00"
+    "updated_at": "2026-12-07T03:55:20.848414+00:00"
   }
 }

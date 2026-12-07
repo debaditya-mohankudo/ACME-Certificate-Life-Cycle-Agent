@@ -19,16 +19,26 @@
 - Security controls: [SECURITY.md](SECURITY.md)
 - Atomic write implementation: [storage/atomic.py](../storage/atomic.py)
 
-Each renewed domain gets its own subdirectory:
+Each renewed domain is a symlink to its current version directory:
 
 ```
-./certs/api.example.com/
-├── cert.pem        # Leaf certificate (end-entity only)
-├── chain.pem       # Intermediate CA chain
-├── fullchain.pem   # cert.pem + chain.pem — use this in nginx/apache
-├── privkey.pem     # RSA-2048 private key (mode 0o600)
-└── metadata.json   # {"issued_at", "expires_at", "acme_order_url", "renewed_by"}
+./certs/
+├── api.example.com -> .versions/api.example.com/3
+├── .versions/api.example.com/
+│   ├── 2/                  # previous version (kept for rollback)
+│   └── 3/
+│       ├── cert.pem        # Leaf certificate (end-entity only)
+│       ├── chain.pem       # Intermediate CA chain
+│       ├── fullchain.pem   # cert.pem + chain.pem — use this in nginx/apache
+│       ├── privkey.pem     # Private key (mode 0o600)
+│       └── metadata.json   # {"issued_at", "expires_at", "acme_order_url", "renewed_by", "ca_provider"}
+└── .staging/api.example.com/   # renewal in progress; never served
 ```
+
+Only the live version and the one before it are kept; older versions (and
+their private keys) are deleted after each successful renewal. Mount the whole
+`certs/` directory into containers, not a single `certs/<domain>` — the
+symlink is relative and points at a sibling `.versions/` directory.
 
 Point your web server at `fullchain.pem` and `privkey.pem`:
 
@@ -77,9 +87,31 @@ cert.pem on disk: intact, valid, or unchanged ← Always consistent!
   - `atomic_write_text(path, content)` — for PEM, metadata, text files
   - `atomic_write_bytes(path, content)` — for binary PEM formats
 - **Used by:**
-  - `storage/filesystem.py:_write()` — writes cert, chain, fullchain, metadata
+  - `storage/filesystem.py:_write()` — writes cert, chain, fullchain, metadata into staging
   - `acme/jws.py:save_account_key()` — writes account key
-  - `agent/nodes/csr.py:csr_generator()` — writes domain private key
+  - `storage/filesystem.py:write_staged_key()` (called by `agent/nodes/csr.py`) — stages the domain private key
+
+### Key and certificate change together
+
+Per-file atomic writes are not enough on their own: a crash between writing
+`privkey.pem` and `fullchain.pem` would leave a key that does not match the
+served certificate, and the next web-server reload would break TLS. So a
+renewal never writes into the live directory (task:fc923093):
+
+1. `csr_generator` stages the new key in `certs/.staging/<domain>/privkey.pem`.
+2. `storage_manager` writes the certificate files beside it and refuses to
+   continue unless the leaf certifies that key.
+3. `publish_staged_version` renames staging to `.versions/<domain>/<n>` and
+   replaces the `certs/<domain>` symlink with one atomic `os.replace`.
+
+Any failure before step 3 — finalize, download, a write error, a mismatched
+certificate — leaves the live key and certificate exactly as they were.
+
+**Upgrading from the old layout:** an existing real `certs/<domain>/`
+directory is moved to `.versions/<domain>/legacy` immediately before the first
+swap (and moved back if the swap fails). A hard crash between those two
+renames, once per domain, leaves `certs/<domain>` missing until the next
+renewal publishes.
 
 ### Resilience Properties
 

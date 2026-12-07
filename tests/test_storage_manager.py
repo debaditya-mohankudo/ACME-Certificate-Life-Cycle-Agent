@@ -3,7 +3,7 @@ Unit tests for agent/nodes/storage.py.
 
 Covers:
   - _split_pem_chain (pure function)
-  - StorageManagerNode guard paths (no full_chain_pem, no privkey.pem)
+  - StorageManagerNode guard paths (no full_chain_pem, no staged privkey.pem)
   - StorageManagerNode success path (fs mocked)
 """
 from __future__ import annotations
@@ -99,7 +99,7 @@ def test_storage_manager_missing_order_treated_as_no_chain():
 
 
 def test_storage_manager_missing_privkey_adds_failed_renewal(tmp_path):
-    # cert_store_path exists but no privkey.pem inside
+    # cert_store_path exists but csr_generator staged no privkey.pem
     cert_store = tmp_path / "certs"
     cert_store.mkdir()
 
@@ -116,7 +116,7 @@ def test_storage_manager_missing_privkey_adds_failed_renewal(tmp_path):
     result = StorageManagerNode().run(state)
 
     assert "example.com" in result["failed_renewals"]
-    assert any("privkey.pem not found" in msg for msg in result["error_log"])
+    assert any("staged privkey.pem not found" in msg for msg in result["error_log"])
 
 
 # ─── StorageManagerNode success path ─────────────────────────────────────────
@@ -124,10 +124,9 @@ def test_storage_manager_missing_privkey_adds_failed_renewal(tmp_path):
 
 def test_storage_manager_success_adds_completed_renewal(tmp_path):
     cert_store = tmp_path / "certs"
-    domain_dir = cert_store / "example.com"
-    domain_dir.mkdir(parents=True)
-    privkey_path = domain_dir / "privkey.pem"
-    privkey_path.write_text("-----BEGIN PRIVATE KEY-----\nFAKE\n-----END PRIVATE KEY-----\n")
+    staging = cert_store / ".staging" / "example.com"
+    staging.mkdir(parents=True)
+    (staging / "privkey.pem").write_text("-----BEGIN PRIVATE KEY-----\nFAKE\n-----END PRIVATE KEY-----\n")
 
     fake_metadata = {"issued_at": "2026-01-01T00:00:00Z", "expires_at": "2026-04-01T00:00:00Z"}
 
@@ -156,9 +155,9 @@ def test_storage_manager_success_adds_completed_renewal(tmp_path):
 
 def test_storage_manager_write_exception_adds_failed_renewal(tmp_path):
     cert_store = tmp_path / "certs"
-    domain_dir = cert_store / "example.com"
-    domain_dir.mkdir(parents=True)
-    (domain_dir / "privkey.pem").write_text("FAKE-KEY")
+    staging = cert_store / ".staging" / "example.com"
+    staging.mkdir(parents=True)
+    (staging / "privkey.pem").write_text("FAKE-KEY")
 
     state = cast(
         AgentState,
