@@ -1,8 +1,8 @@
 # ACME Certificate Lifecycle Agent
 ![alt text](<Screenshot 2026-07-15 at 17.29.05.png>)
-An agentic TLS certificate manager built on **LangGraph**. It monitors certificate expiry across multiple domains, plans renewals, executes the full **ACME RFC 8555** flow against **any RFC 8555-compliant CA** (DigiCert, Let's Encrypt, or custom), and stores issued certificates as PEM files on the local filesystem — all on a configurable daily schedule.
+An agentic TLS certificate manager built on **LangGraph**. It monitors certificate expiry across multiple domains, plans renewals, executes the full **ACME RFC 8555** flow against RFC 8555-compliant CAs (Let's Encrypt, DigiCert, ZeroSSL, Sectigo, or a custom directory URL; EAB credentials where the CA requires them), and stores issued certificates as PEM files on the local filesystem. It runs once on demand (`--once`) or on a configurable daily schedule (`--schedule`, `SCHEDULE_TIME`, UTC). Revocation is supported through the CLI. The default CA is Let's Encrypt **staging**, whose certificates are not browser-trusted; select a production CA explicitly.
 
-**Deterministic by default** (`LLM_DISABLED=true`): no LLM API calls and fully auditable renewal logic. Set `LLM_DISABLED=false` to add an LLM planner (Claude or another provider) whose output is advisory and validated against the managed domains. Needs network access to the CA, but not to an LLM API.
+**Deterministic by default** (`LLM_DISABLED=true`): no LLM API calls and fully auditable renewal logic. Set `LLM_DISABLED=false` to add an LLM planner (Claude or another provider) whose output is advisory and validated against the managed domains. In the default mode it needs network access to the CA only; with `LLM_DISABLED=false` it also needs access to the configured LLM provider.
 
 ---
 
@@ -47,7 +47,7 @@ python main.py --tui
 ```
 
 A live dashboard over the same CLI: a Home screen with the active config, a
-Domain Status screen (expiry countdown per managed domain), and Run/Revoke
+config editor, a Domain Status screen (expiry countdown per managed domain), and Run/Revoke
 screens that launch `main.py --once`/`--revoke-cert` as a subprocess and
 stream its output live, with automatic plain-English diagnosis (DNS/HTTP
 checks, same logic as the `enroll-cert` skill) if a run fails.
