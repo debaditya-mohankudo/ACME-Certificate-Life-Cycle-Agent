@@ -21,7 +21,7 @@ Use this page to choose and configure your ACME Certificate Authority.
 | CA | Requires EAB | Cost | Use When | Config |
 |---|---|---|---|---|
 | **Let's Encrypt** | No | Free | Public internet, free certificates, testing | `CA_PROVIDER=letsencrypt` |
-| **Let's Encrypt Staging** | No | Free | Testing (doesn't count against rate limits) | `CA_PROVIDER=letsencrypt_staging` |
+| **Let's Encrypt Staging** | No | Free | Testing (doesn't count against rate limits); **the default** — certificates are not browser-trusted, and startup warns while it is selected | `CA_PROVIDER=letsencrypt_staging` |
 | **DigiCert** | Yes | Paid | Enterprise, high-trust certs | `CA_PROVIDER=digicert` |
 | **ZeroSSL** | Yes | Mixed | Alternative EAB provider, free tier available | `CA_PROVIDER=zerossl` |
 | **Sectigo** | Yes | Paid | Legacy/compatibility | `CA_PROVIDER=sectigo` |

@@ -15,7 +15,10 @@ services:
     volumes:
       - acme_data:/data   # Persists certs (CERT_STORE_PATH) + account.key (ACCOUNT_KEY_PATH)
     env_file:
-      - .env          # Copy .env.example → .env and fill in your keys and domains
+      # Copy .env.example → .env, then set MANAGED_DOMAINS and change
+      # CA_PROVIDER off the staging default before serving real traffic.
+      # For Pebble, use docker-compose.pebble.yml, not this file.
+      - .env
     restart: unless-stopped
 
 volumes:

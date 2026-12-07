@@ -28,20 +28,22 @@
         "Callers can rely on settings.ACME_DIRECTORY_URL being populated after Settings construction in acme mode"
       ],
       "created_at": "2026-07-03T22:48:21.988240+00:00",
-      "description": "Resolves ACME_DIRECTORY_URL from a CA_PROVIDER preset map unless CA_PROVIDER is 'custom', in which case ACME_DIRECTORY_URL must be explicitly provided; also warns on deprecated DIGICERT_* env vars.",
+      "description": "Resolves ACME_DIRECTORY_URL from a CA_PROVIDER preset map unless CA_PROVIDER is 'custom', in which case ACME_DIRECTORY_URL must be explicitly provided; also warns on deprecated DIGICERT_* env vars. The preset map is also what makes letsencrypt_staging usable as the CA_PROVIDER default without any ACME_DIRECTORY_URL in .env.example.",
       "evidence": [
         "config.py:Settings.validate_dns_config",
         "config.py:Settings.resolve_acme_directory"
       ],
       "invariants": [
-        "ACME_DIRECTORY_URL is always resolved by the time log_resolved_settings runs (declaration order dependency)"
+        "ACME_DIRECTORY_URL is always resolved by the time log_resolved_settings runs (declaration order dependency)",
+        "log_resolved_settings' ACME_INSECURE warning names the resolved ACME_DIRECTORY_URL, so it relies on the same declaration-order guarantee as the info line"
       ],
-      "last_validated": "2026-07-14T23:00:44.681391+00:00",
+      "last_validated": "2026-12-07T08:16:10.090624+00:00",
       "module": "config.py",
       "name": "acme-directory-preset-resolution",
       "related": [
         "csv-fallback-settings-source",
-        "eab-all-or-nothing-validation"
+        "eab-all-or-nothing-validation",
+        "production-safe-example-config"
       ]
     },
     "acme-error-routing-triad": {
@@ -850,6 +852,33 @@
         "claude-cli-llm-provider-no-key-required"
       ]
     },
+    "production-safe-example-config": {
+      "confidence": 0.95,
+      "contracts": [
+        "A fresh `cp .env.example .env` starts with ACME_INSECURE unset (verification on) and a CA_PROVIDER that needs no EAB credentials",
+        ".env.example's CA_PROVIDER equals config.Settings' CA_PROVIDER default, so a first-time user is never wrong either way",
+        "Startup emits a WARNING on the 'agent' logger for ACME_INSECURE=true and for any CA_PROVIDER in _TEST_CA_PROVIDERS"
+      ],
+      "created_at": "2026-12-07T08:15:57.653083+00:00",
+      "description": "The example config users are told to copy (docker-compose.yml, doc/SETUP.md, doc/DOCKER.md all say `cp .env.example .env`) must be safe to run unedited: CA TLS verification on, no local test CA, and the same CA_PROVIDER as config.py's own default. Pebble's insecure settings live only in .env.pebble and docker-compose.pebble.yml. config.py backs the file up at runtime: log_resolved_settings logs a WARNING whenever ACME_INSECURE is true, and whenever CA_PROVIDER is in _TEST_CA_PROVIDERS (letsencrypt_staging) — so neither a disabled-TLS config nor an untrusted-staging-CA config can run silently. The default is letsencrypt_staging because it is the only preset needing no EAB credentials, which makes 'runs out of the box' and 'starts verified' compatible; the WARNING is what stops that convenience being mistaken for a production choice. CA_PROVIDER='custom' is deliberately not a test provider: a private/enterprise CA reached that way may be the real one.",
+      "evidence": [
+        ".env.example",
+        "config.py:_TEST_CA_PROVIDERS",
+        "config.py:Settings.log_resolved_settings",
+        "tests/test_env_example_safe.py"
+      ],
+      "invariants": [
+        "ACME_INSECURE=true appears only in .env.pebble and docker-compose.pebble.yml, never in .env.example",
+        "_assignments('.env.example')['CA_PROVIDER'] == Settings.model_fields['CA_PROVIDER'].default"
+      ],
+      "last_validated": "2026-12-07T08:15:57.653122+00:00",
+      "module": ".env.example",
+      "name": "production-safe-example-config",
+      "related": [
+        "acme-directory-preset-resolution",
+        "eab-all-or-nothing-validation"
+      ]
+    },
     "renewal-graph-single-acme-topology": {
       "confidence": 0.8,
       "contracts": [
@@ -1022,6 +1051,6 @@
     "extracted_at": "2026-07-04T03:55:16.785719+00:00",
     "last_reviewed": "2026-07-14T23:01:26.831965+00:00",
     "note": "validated at 537226e0c7be97d19517385e35523d0b6158c5c4; deep-corrected evidence for config.py/main.py/scanner.py/storage.py-derived concepts (drifted line ranges from AcmeConfig/SpiffeConfig split + CLI additions), fast-path bumped last_validated for concepts whose module had zero commits since prior extraction commit 4d79b09a1a0699e9807113c883511f6001034b73",
-    "updated_at": "2026-12-07T03:55:20.848414+00:00"
+    "updated_at": "2026-12-07T08:16:10.090708+00:00"
   }
 }

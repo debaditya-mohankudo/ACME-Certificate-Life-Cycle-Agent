@@ -19,6 +19,12 @@ from pydantic_settings import (
 
 from logger import logger
 
+# CA providers that issue certificates no browser trusts. Startup warns whenever
+# one is selected, so a test CA can never be mistaken for a production one — the
+# same reason ACME_INSECURE warns. A private/enterprise CA reached through
+# CA_PROVIDER='custom' is deliberately absent: it may well be the real one.
+_TEST_CA_PROVIDERS: frozenset[str] = frozenset({"letsencrypt_staging"})
+
 
 class _CommaFallbackMixin:
     """Return the raw string when JSON parsing fails.
@@ -157,9 +163,15 @@ class Settings(BaseSettings):
         return self
 
     # ── CA Provider ─────────────────────────────────────────────────────────
+    # Default: letsencrypt_staging — the only preset that needs no EAB credentials
+    # and no account setup, so a config that sets nothing but MANAGED_DOMAINS still
+    # runs end to end. It is a *test* CA: the certificates it issues are not
+    # browser-trusted, which log_resolved_settings warns about on every startup so
+    # the default can never be mistaken for a production choice. Matches
+    # .env.example, so the file users are told to copy agrees with the code.
     CA_PROVIDER: Literal[
         "digicert", "letsencrypt", "letsencrypt_staging", "zerossl", "sectigo", "custom"
-    ] = "digicert"
+    ] = "letsencrypt_staging"
 
     # ── ACME credentials (EAB — required for DigiCert, ZeroSSL, and Sectigo) ──────
     ACME_EAB_KEY_ID: str = ""
@@ -327,6 +339,21 @@ class Settings(BaseSettings):
             self.CA_PROVIDER, self.ACME_DIRECTORY_URL, len(self.MANAGED_DOMAINS),
             self.HTTP_CHALLENGE_MODE, self.LLM_DISABLED, self.LLM_PROVIDER,
         )
+        if self.ACME_INSECURE:
+            logger.warning(
+                "ACME_INSECURE=true: TLS verification of the CA at %s is DISABLED. "
+                "This is for local testing against a self-signed CA (Pebble) only "
+                "and leaves ACME traffic open to interception — never use it in "
+                "production.",
+                self.ACME_DIRECTORY_URL,
+            )
+        if self.CA_PROVIDER in _TEST_CA_PROVIDERS:
+            logger.warning(
+                "CA_PROVIDER=%s is a TEST certificate authority: the certificates it "
+                "issues are not browser-trusted. Set CA_PROVIDER=letsencrypt (or "
+                "another production CA) in .env before serving real traffic.",
+                self.CA_PROVIDER,
+            )
         return self
 
 

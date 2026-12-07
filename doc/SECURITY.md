@@ -199,8 +199,18 @@ The key defaults:
 
 - `ACME_INSECURE=false` by default (`config.py`) — TLS verification is **on**.
 - When `ACME_CA_BUNDLE` is set, that bundle is used (supports private/enterprise CAs).
-- `ACME_INSECURE=true` suppresses only InsecureRequestWarning noise; it is
-  documented as *never use in production* in both `config.py` and `CLAUDE.md`.
+- `ACME_INSECURE=true` sets `session.verify = False` — it disables CA TLS
+  verification outright, and additionally silences urllib3's
+  InsecureRequestWarning so the disabled state is not merely noisy. Because the
+  comment alone is weak protection, `config.py`'s `log_resolved_settings` logs a
+  WARNING naming the directory URL on every startup where it is true, and
+  `mcp_server.py`'s health check reports it as a warning. It is documented as
+  *never use in production* in `config.py`, `.env.example` and
+  [CONFIGURATION.md](CONFIGURATION.md).
+- `CA_PROVIDER` defaults to `letsencrypt_staging` so a config that sets nothing
+  but `MANAGED_DOMAINS` still runs with verification on. Staging certificates
+  are not browser-trusted, so startup warns about that too — a test CA cannot be
+  mistaken for a production one by silence.
 
 **Threat addressed:** Man-in-the-middle attacks on ACME API traffic. A compromised
 CA response could cause the agent to install a certificate signed by an untrusted

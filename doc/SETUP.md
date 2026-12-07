@@ -31,24 +31,32 @@ uv sync
 cp .env.example .env
 ```
 
-Edit `.env` with your credentials:
+`.env.example` ships pointed at **Let's Encrypt staging**, which needs no
+credentials and so runs out of the box — but its certificates are **not trusted
+by browsers**, and the agent logs a WARNING at every startup saying so. The two
+things to change before serving real traffic are the CA and your domains:
 
 ```dotenv
-# CA provider (digicert | letsencrypt | letsencrypt_staging | custom)
-CA_PROVIDER=digicert
+# CA provider (letsencrypt | letsencrypt_staging | digicert | zerossl | sectigo | custom)
+CA_PROVIDER=letsencrypt
 
-# EAB credentials (required for DigiCert; leave empty for Let's Encrypt)
-ACME_EAB_KEY_ID=your-eab-key-id
-ACME_EAB_HMAC_KEY=your-base64url-hmac-key
+# EAB credentials — required for DigiCert, ZeroSSL and Sectigo only;
+# leave empty for Let's Encrypt
+# ACME_EAB_KEY_ID=your-eab-key-id
+# ACME_EAB_HMAC_KEY=your-base64url-hmac-key
 
 # Domains to monitor (comma-separated)
 MANAGED_DOMAINS=api.example.com,shop.example.com
-
-# LLM provider (anthropic | openai | ollama)
-LLM_PROVIDER=anthropic
-ANTHROPIC_API_KEY=sk-ant-...      # Required when LLM_PROVIDER=anthropic
-# OPENAI_API_KEY=sk-...           # Uncomment for OpenAI
-# OLLAMA_BASE_URL=http://localhost:11434  # Ollama local server
 ```
+
+TLS verification of the CA is on by default and should stay on: to trust a
+private or enterprise CA, point `ACME_CA_BUNDLE` at its bundle rather than
+setting `ACME_INSECURE=true`. For local testing against the Pebble stub CA, use
+`.env.pebble` instead of editing `.env` — see
+[PEBBLE_TESTING_SERVER.md](PEBBLE_TESTING_SERVER.md).
+
+The renewal planner runs deterministically out of the box (`LLM_DISABLED=true`),
+so no LLM provider or API key is needed; see
+[CONFIGURATION.md](CONFIGURATION.md) for the `LLM_*` options.
 
 All available options are documented in [`.env.example`](../.env.example) and the [Configuration reference](./CONFIGURATION.md).

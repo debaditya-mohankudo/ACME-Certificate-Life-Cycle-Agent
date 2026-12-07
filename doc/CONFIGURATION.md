@@ -29,7 +29,7 @@ backoff, retry, exponential, scheduler, error handler, integration, protocol, bo
 
 | Variable | Default | Description |
 |---|---|---|
-| `CA_PROVIDER` | `digicert` | *(acme mode only)* CA to use: `digicert` · `letsencrypt` · `letsencrypt_staging` · `zerossl` · `sectigo` · `custom`. For named providers the config is authoritative and X.509 issuer detection is skipped. For `custom`, the scanner detects the issuing CA from existing certs and warns on mismatch (advisory only). |
+| `CA_PROVIDER` | `letsencrypt_staging` | *(acme mode only)* CA to use: `digicert` · `letsencrypt` · `letsencrypt_staging` · `zerossl` · `sectigo` · `custom`. For named providers the config is authoritative and X.509 issuer detection is skipped. For `custom`, the scanner detects the issuing CA from existing certs and warns on mismatch (advisory only). The default is a **test** CA whose certificates no browser trusts — startup logs a WARNING for as long as it is selected, so switch to `letsencrypt` or another production CA before serving real traffic. Matches `.env.example`. |
 | `ACME_EAB_KEY_ID` | — | EAB key identifier (DigiCert only) |
 | `ACME_EAB_HMAC_KEY` | — | Base64url-encoded HMAC key (DigiCert only) |
 | `ACME_DIRECTORY_URL` | *(auto-set)* | ACME directory URL — auto-populated from `CA_PROVIDER`; required only when `CA_PROVIDER=custom` |
@@ -48,7 +48,7 @@ backoff, retry, exponential, scheduler, error handler, integration, protocol, bo
 | `LLM_MODEL_PLANNER` | `haiku` | Model for renewal planning (adjust based on `LLM_PROVIDER` — `claude_cli`/`anthropic` accept short aliases like `haiku`/`sonnet` or full model IDs; `ollama` needs a locally pulled model tag) |
 | `SCHEDULE_TIME` | `06:00` | Daily run time (HH:MM, UTC) |
 | `MAX_RETRIES` | `3` | Per-domain retry attempts before skipping |
-| `ACME_INSECURE` | `false` | Disable TLS verification — **testing only, never in production** |
+| `ACME_INSECURE` | `false` | Disable TLS verification of the CA entirely (sets `session.verify = False`) — **testing only, never in production**; startup logs a WARNING whenever it is true. To trust a private CA, use `ACME_CA_BUNDLE` instead |
 | `ACME_CA_BUNDLE` | — | Path to custom CA certificate bundle for private ACME servers |
 | `LANGCHAIN_TRACING_V2` | `false` | Enable LangSmith tracing |
 | `LANGCHAIN_API_KEY` | — | LangSmith API key (required when tracing is enabled) |
