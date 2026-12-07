@@ -63,19 +63,21 @@ python main.py --once --checkpoint
 
 Uses LangGraph's `MemorySaver` to checkpoint state after each node. If a run is interrupted mid-flow (e.g., a network failure during finalization), the graph can resume from the last completed node.
 
-## List domains expiring within 30 days
+## List domains due for renewal
 
-Prints managed domains that already have a stored certificate expiring in 30 days or less (one domain per line):
+Prints managed domains that already have a stored certificate expiring within `RENEWAL_THRESHOLD_DAYS` (the same threshold the renewal planner uses), one domain per line. Prints `No domains expiring within N days.` when none qualify:
 
 ```bash
-python main.py --expiring-in-30-days
+python main.py --expiring
 ```
 
 Use with `--domains` to scope the check to a subset:
 
 ```bash
-python main.py --expiring-in-30-days --domains api.example.com shop.example.com
+python main.py --expiring --domains api.example.com shop.example.com
 ```
+
+`--expiring-in-30-days` is a deprecated alias for `--expiring`: it logs a warning and uses the configured threshold, not a fixed 30 days.
 
 ## Check status for specific domains
 

@@ -332,7 +332,7 @@
         "main.py:main"
       ],
       "invariants": [
-        "Exactly one handler executes per invocation (first match wins per dict iteration order)",
+        "Exactly one handler executes per invocation: action flags form one mutually exclusive argparse group, so two actions is a usage error (exit 1) rather than a silent registry-order pick",
         "At least one action flag must be selected or help is printed and process exits EXIT_STARTUP_ERROR (1)",
         "Argparse usage errors exit 1 (EXIT_STARTUP_ERROR) via _CliArgumentParser, not argparse's default 2"
       ],
