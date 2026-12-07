@@ -4,8 +4,6 @@ Ontology-driven reference graph for the **core certificate-issuance flow** of th
 
 This maps the protocol **as specified**. For how *this repo* implements it see [`RFC_COMPLIANCE.md`](RFC_COMPLIANCE.md); for the codebase's ubiquitous language see [`../ontology/acme-cert-lifecycle-domain.json`](../../ontology/acme-cert-lifecycle-domain.json).
 
-Machine-readable form: [`RFC8555_ACME_PROTOCOL_GRAPH.json`](RFC8555_ACME_PROTOCOL_GRAPH.json) (`meta` / `relation_types` / `nodes` / `edges`; `edges` is the binary projection of the hyperedges below, grouped by `hyperedge_id`).
-
 ---
 
 Nodes are atomic protocol facts; hyperedges are typed, possibly n-ary relationships
@@ -128,7 +126,3 @@ combined nodes cover R. Those edges and their nodes are the answer context; any
 R-node no edge covers is a gap in the graph. For "how does a client get a
 certificate for example.com" this selects the `precedes` sequence edge plus the
 `causes` cascade and the three state-machine transitions on the happy path.
-
-## Graph
-
-The machine-readable graph lives in [`RFC8555_ACME_PROTOCOL_GRAPH.json`](RFC8555_ACME_PROTOCOL_GRAPH.json).
