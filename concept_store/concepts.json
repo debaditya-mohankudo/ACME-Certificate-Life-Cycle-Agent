@@ -482,29 +482,6 @@
         "acme-directory-preset-resolution"
       ]
     },
-    "domain-path-traversal-guard": {
-      "confidence": 0.9,
-      "contracts": [
-        "Callers cannot escape the cert store directory via crafted domain names"
-      ],
-      "created_at": "2026-07-03T22:48:21.990095+00:00",
-      "description": "_validate_domain_for_cert_generation blocks path separators, '..' sequences, and leading dots before a domain string is used to build a filesystem path under CERT_STORE_PATH, in generate_test_cert.",
-      "evidence": [
-        "mcp_server.py:_validate_domain_for_cert_generation",
-        "mcp_server.py:generate_test_cert"
-      ],
-      "invariants": [
-        "domain never contains '/', '\\\\', '..' or starts with '.'",
-        "Certificate generation always writes under the configured CERT_STORE_PATH, never an arbitrary path"
-      ],
-      "last_validated": "2026-07-14T23:00:44.681391+00:00",
-      "module": "mcp_server.py",
-      "name": "domain-path-traversal-guard",
-      "related": [
-        "mcp-tool-serialization-lock",
-        "mcp-ca-input-mode-explicit-resolution"
-      ]
-    },
     "domain-privkey-never-in-state": {
       "confidence": 0.85,
       "contracts": [
@@ -686,22 +663,21 @@
         "Tool callers get explicit ValueError rather than silently ignored/misapplied overrides"
       ],
       "created_at": "2026-07-03T22:48:21.989815+00:00",
-      "description": "_resolve_ca_inputs requires explicit ca_input_mode ('config' or 'custom') rather than inferring from optional params, validating ca_provider against known choices and URL scheme when in 'custom' mode. Only the side-effect-free health tool calls it; write tools take no CA override and revocation is not an MCP tool (task:b300ed71).",
+      "description": "_resolve_ca_inputs requires explicit ca_input_mode ('config' or 'custom') rather than inferring from optional params, validating ca_provider against known choices and URL scheme when in 'custom' mode. Only the side-effect-free health tool calls it; write tools take no CA override, and neither revocation nor test-cert generation is an MCP tool (task:b300ed71, task:a3230fcd).",
       "evidence": [
         "mcp_server.py:_resolve_ca_inputs"
       ],
       "invariants": [
         "ca_input_mode must be 'config' or 'custom'",
         "In 'custom' mode both ca_provider and acme_directory_url are required and validated",
-        "No MCP tool that writes (renew_once, generate_test_cert) accepts ca_provider or acme_directory_url, and no MCP tool revokes; tests/test_mcp_server_security.py::TestIrreversibleActionsNotExposed enforces both"
+        "No MCP tool that writes (renew_once) accepts ca_provider or acme_directory_url, and no MCP tool revokes or generates test certs; tests/test_mcp_server_security.py::TestIrreversibleActionsNotExposed enforces all three (task:a3230fcd)"
       ],
-      "last_validated": "2026-07-14T23:00:44.681391+00:00",
+      "last_validated": "2026-12-07T09:52:17.807218+00:00",
       "module": "mcp_server.py",
       "name": "mcp-ca-input-mode-explicit-resolution",
       "related": [
         "mcp-tool-serialization-lock",
-        "mcp-temporary-settings-override-contextmanager",
-        "domain-path-traversal-guard"
+        "mcp-temporary-settings-override-contextmanager"
       ]
     },
     "mcp-temporary-settings-override-contextmanager": {
@@ -733,26 +709,24 @@
         "_operation_lock(required=False) is a no-op passthrough, not a shared-read lock — it yields immediately without touching _MCP_OPERATION_LOCK"
       ],
       "created_at": "2026-07-03T22:48:21.989314+00:00",
-      "description": "State-mutating MCP tools (health, renew_once, generate_test_cert) acquire a process-wide asyncio.Lock via _operation_lock(required=True) to serialize execution against the shared config.settings singleton override mechanism; the five read-only tools (expiring_in_30_days, expiring_within, list_managed_domains, read_cert_details, domain_status) pass required=False and skip locking. Audited end to end on 2026-08-02 (task:113c2e1d): all nine tools (then including revoke_cert, since removed, task:b300ed71) classified correctly, with no unwrapped mutator.",
+      "description": "State-mutating MCP tools (health, renew_once) acquire a process-wide asyncio.Lock via _operation_lock(required=True) to serialize execution against the shared config.settings singleton override mechanism; the five read-only tools (expiring_in_30_days, expiring_within, list_managed_domains, read_cert_details, domain_status) pass required=False and skip locking. Audited end to end on 2026-08-02 (task:113c2e1d): all nine tools (then including revoke_cert and generate_test_cert, since removed, task:b300ed71, task:a3230fcd) classified correctly, with no unwrapped mutator.",
       "evidence": [
         "mcp_server.py:_operation_lock",
         "mcp_server.py:_temporary_settings_override",
-        "mcp_server.py:generate_test_cert",
         "main.py:build_settings_from_override"
       ],
       "invariants": [
         "Only one mutating MCP tool call touches config.settings/global state at a time",
         "Read-only tools never block on or require the lock",
-        "Only health accepts CA inputs and wraps its body in _temporary_settings_override. renew_once holds the lock as a mutator but takes no CA parameters and runs against config.settings; generate_test_cert likewise takes only domain and days and mutates the filesystem. Absence of the override there is deliberate (task:b300ed71), not an oversight.",
-        "LATENT COUPLING, currently benign: _temporary_settings_override swaps the process-global config.settings, and read-only tools deliberately do not block, so a reader can observe another call's override mid-flight. Harmless today only because build_settings_from_override copies the base settings and changes exactly two fields, CA_PROVIDER and ACME_DIRECTORY_URL, which no read-only tool depends on — they read CERT_STORE_PATH, which is preserved. Widening what an override may change would silently turn this into a real cross-call leak, and the read-only tools would not serialize against it."
+        "LATENT COUPLING, currently benign: _temporary_settings_override swaps the process-global config.settings, and read-only tools deliberately do not block, so a reader can observe another call's override mid-flight. Harmless today only because build_settings_from_override copies the base settings and changes exactly two fields, CA_PROVIDER and ACME_DIRECTORY_URL, which no read-only tool depends on — they read CERT_STORE_PATH, which is preserved. Widening what an override may change would silently turn this into a real cross-call leak, and the read-only tools would not serialize against it.",
+        "Only health accepts CA inputs and wraps its body in _temporary_settings_override. renew_once holds the lock as a mutator but takes no CA parameters and runs against config.settings. Absence of the override there is deliberate (task:b300ed71), not an oversight."
       ],
-      "last_validated": "2026-08-02T00:24:53.755997+00:00",
+      "last_validated": "2026-12-07T09:52:20.515764+00:00",
       "module": "mcp_server.py",
       "name": "mcp-tool-serialization-lock",
       "related": [
         "mcp-temporary-settings-override-contextmanager",
-        "mcp-ca-input-mode-explicit-resolution",
-        "domain-path-traversal-guard"
+        "mcp-ca-input-mode-explicit-resolution"
       ]
     },
     "node-callable-structural-protocol": {
@@ -1134,6 +1108,6 @@
     "extracted_at": "2026-07-04T03:55:16.785719+00:00",
     "last_reviewed": "2026-07-14T23:01:26.831965+00:00",
     "note": "validated at 537226e0c7be97d19517385e35523d0b6158c5c4; deep-corrected evidence for config.py/main.py/scanner.py/storage.py-derived concepts (drifted line ranges from AcmeConfig/SpiffeConfig split + CLI additions), fast-path bumped last_validated for concepts whose module had zero commits since prior extraction commit 4d79b09a1a0699e9807113c883511f6001034b73",
-    "updated_at": "2026-12-07T09:13:09.566198+00:00"
+    "updated_at": "2026-12-07T09:52:20.516622+00:00"
   }
 }

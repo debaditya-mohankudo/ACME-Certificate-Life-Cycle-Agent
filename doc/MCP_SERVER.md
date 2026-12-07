@@ -10,7 +10,7 @@ This project can be run as an MCP server and expose ACME lifecycle services as t
 
 ## Retrieval keywords
 
-`mcp`, `stdio transport`, `mcp_server.py`, `tool list`, `health`, `renew_once`, `domain_status`, `generate_test_cert`, `expiring_within`, `list_managed_domains`, `read_cert_details`, `SANs`, `serial`, `self-signed`, `vscode mcp`, `.vscode/mcp.json`, `smoke test`
+`mcp`, `stdio transport`, `mcp_server.py`, `tool list`, `health`, `renew_once`, `domain_status`, `expiring_within`, `list_managed_domains`, `read_cert_details`, `SANs`, `serial`, `self-signed`, `vscode mcp`, `.vscode/mcp.json`, `smoke test`
 [negative keywords / not-this-doc]
 async, concurrency, parallel, checkpoint, nonce, stateful, planner, LLM, CI, revoke, configuration, storage, atomic, filesystem, docker, container, test, coverage, audit, performance, optimization, operator
 
@@ -95,11 +95,6 @@ uv run python scripts/mcp_smoke_test.py --run-renew
 - `renew_once(domains?: string[], checkpoint?: bool)`
   - Runs one renewal cycle against the CA configured in `config.py`/`.env`; it takes no CA override.
   - If `domains` is omitted, uses `MANAGED_DOMAINS` from `.env`.
-- `generate_test_cert(domain: string, days: int)`
-  - Generates a self-signed test certificate for local testing.
-  - Useful for creating certificates with specific expiry states (use negative `days` for expired certs).
-  - Always stored in configured `CERT_STORE_PATH` (path traversal protected).
-  - Returns: `domain`, `validity_days`, `cert_status` (EXPIRED | EXPIRING SOON | VALID), `output_directory`, `files`.
 
 Example with explicit CA inputs (`health` only; write tools use the configured CA):
 
@@ -130,7 +125,7 @@ Example request for domain status:
 ## Notes
 
 - The MCP tools reuse the existing graph entrypoints in `main.py` to preserve deterministic ACME flow and retry behavior.
-- A process-wide operation lock serializes mutating MCP tool calls (`health`, `renew_once`, `generate_test_cert`). Read-only tools (`list_managed_domains`, `expiring_in_30_days`, `expiring_within`, `domain_status`, `read_cert_details`) do not require this lock and can execute concurrently.
+- A process-wide operation lock serializes mutating MCP tool calls (`health`, `renew_once`). Read-only tools (`list_managed_domains`, `expiring_in_30_days`, `expiring_within`, `domain_status`, `read_cert_details`) do not require this lock and can execute concurrently.
 - Revocation is deliberately not an MCP tool: it is irreversible, so an operator runs `python main.py --revoke-cert` (or the plan/approve/run manifest flow) instead.
 - Long-running schedule mode is intentionally not exposed as an MCP tool.
-- `generate_test_cert` is intended for local testing and development; generated test certificates are not trusted by browsers.
+- Test-certificate generation is deliberately not an MCP tool: it writes into the live cert store, so an operator runs `python main.py --generate-test-cert DOMAIN --days N` instead (task:a3230fcd).

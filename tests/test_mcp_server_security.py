@@ -2,11 +2,10 @@
 Test suite for MCP server security validations and exception handling.
 
 Tests cover:
-- Path injection prevention in generate_test_cert
 - CA provider validation
 - ACME directory URL validation
 - Exception handling in all tools
-- No MCP revocation tool; write tools take no CA override
+- No MCP revocation or test-cert generation tool; write tools take no CA override
 """
 from __future__ import annotations
 
@@ -16,79 +15,6 @@ from types import SimpleNamespace
 import pytest
 
 import mcp_server
-
-
-class TestPathInjectionPrevention:
-    """Test path traversal attack prevention in generate_test_cert."""
-
-    def test_domain_with_forward_slash_rejected(self, monkeypatch):
-        """Verify domains containing forward slashes are rejected."""
-        monkeypatch.setattr(mcp_server, "_operation_lock", _noop_operation_lock)
-        
-        result = asyncio.run(mcp_server.generate_test_cert(domain="test/evil", days=30))
-        assert result["status"] == "failed"
-        assert "path separators" in result["error"]
-
-    def test_domain_with_backslash_rejected(self, monkeypatch):
-        """Verify domains containing backslashes are rejected."""
-        monkeypatch.setattr(mcp_server, "_operation_lock", _noop_operation_lock)
-        
-        result = asyncio.run(mcp_server.generate_test_cert(domain="test\\evil", days=30))
-        assert result["status"] == "failed"
-        assert "path separators" in result["error"]
-
-    def test_domain_with_parent_dir_traversal_rejected(self, monkeypatch):
-        """Verify domains with .. are rejected."""
-        monkeypatch.setattr(mcp_server, "_operation_lock", _noop_operation_lock)
-        
-        result = asyncio.run(mcp_server.generate_test_cert(domain="../../../etc/passwd", days=30))
-        assert result["status"] == "failed"
-        # .. triggers path separator check first because of the /
-        assert "path separators" in result["error"] or "path traversal" in result["error"]
-
-    def test_domain_starting_with_dot_rejected(self, monkeypatch):
-        """Verify domains starting with . are rejected (hidden directories)."""
-        monkeypatch.setattr(mcp_server, "_operation_lock", _noop_operation_lock)
-        
-        result = asyncio.run(mcp_server.generate_test_cert(domain=".hidden", days=30))
-        assert result["status"] == "failed"
-        assert "path traversal" in result["error"]
-
-    def test_domain_dot_only_rejected(self, monkeypatch):
-        """Verify single dot domain is rejected."""
-        monkeypatch.setattr(mcp_server, "_operation_lock", _noop_operation_lock)
-        
-        result = asyncio.run(mcp_server.generate_test_cert(domain=".", days=30))
-        assert result["status"] == "failed"
-        # "." is caught by the ".." check which happens first
-        assert "path traversal" in result["error"]
-
-    def test_domain_double_dot_rejected(self, monkeypatch):
-        """Verify double dot domain is rejected."""
-        monkeypatch.setattr(mcp_server, "_operation_lock", _noop_operation_lock)
-        
-        result = asyncio.run(mcp_server.generate_test_cert(domain="..", days=30))
-        assert result["status"] == "failed"
-        # ".." is caught by the traversal check
-        assert "path traversal" in result["error"]
-
-    def test_empty_domain_rejected(self, monkeypatch):
-        """Verify empty domain is rejected."""
-        monkeypatch.setattr(mcp_server, "_operation_lock", _noop_operation_lock)
-        
-        result = asyncio.run(mcp_server.generate_test_cert(domain="", days=30))
-        assert result["status"] == "failed"
-        assert "empty" in result["error"]
-
-    def test_valid_domain_generates_cert(self, monkeypatch):
-        """Verify legitimate domains pass validation and generate certs."""
-        monkeypatch.setattr(mcp_server, "_operation_lock", _noop_operation_lock)
-        
-        result = asyncio.run(mcp_server.generate_test_cert(domain="test-cert-example.com", days=30))
-        # Should succeed - domain validation passes
-        assert result["status"] == "success"
-        assert result["domain"] == "test-cert-example.com"
-        assert result["validity_days"] == 30
 
 
 class TestCAInputValidation:
@@ -197,18 +123,6 @@ class TestExceptionHandling:
         assert result["status"] == "failed"
         assert "error" in result
 
-    def test_generate_test_cert_handles_exception(self, monkeypatch):
-        """Verify generate_test_cert tool returns error dict on exception."""
-        def raise_error(*args, **kwargs):
-            raise OSError("Cannot write certificate")
-        
-        monkeypatch.setattr(mcp_server, "_operation_lock", _noop_operation_lock)
-        monkeypatch.setattr("scripts.generate_test_cert.generate_self_signed_cert", raise_error)
-        
-        result = asyncio.run(mcp_server.generate_test_cert(domain="example.com", days=30))
-        assert result["status"] == "failed"
-        assert "error" in result
-
 
 class TestIrreversibleActionsNotExposed:
     """An LLM client must not be able to revoke, nor redirect a write to another CA."""
@@ -218,9 +132,15 @@ class TestIrreversibleActionsNotExposed:
         assert not {n for n in names if "revoke" in n.lower()}
         assert "renew_once" in names  # the listing itself works
 
+    def test_no_test_cert_generation_tool_is_registered(self):
+        """A generated cert is published into the live store, so no LLM client may trigger it."""
+        names = {t.name for t in asyncio.run(mcp_server.mcp.list_tools())}
+        assert "generate_test_cert" not in names
+        assert not hasattr(mcp_server, "generate_test_cert")
+
     def test_write_tools_take_no_ca_override(self):
         tools = {t.name: t for t in asyncio.run(mcp_server.mcp.list_tools())}
-        for name in ("renew_once", "generate_test_cert"):
+        for name in ("renew_once",):
             props = tools[name].inputSchema.get("properties", {})
             assert not {"acme_directory_url", "ca_provider", "ca_input_mode"} & set(props), name
 

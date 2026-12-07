@@ -56,20 +56,6 @@ This document captures the implementation details added to expose this project a
      - `failed_renewals`
      - `error_log`
 
-5. `generate_test_cert(domain: string, days: int)`
-   - Generates self-signed test certificate for a domain.
-   - Supports negative `days` to create expired test certs.
-   - Validates domain to prevent path traversal attacks.
-   - Stores in configured `CERT_STORE_PATH` (never arbitrary paths).
-   - Applies process-wide operation lock (serialized mutation).
-   - Returns certificate details:
-     - `domain`
-     - `validity_days`
-     - `cert_status` (EXPIRED | EXPIRING SOON | VALID)
-     - `days_remaining`
-     - `output_directory`
-     - `files` (paths to cert.pem, key.pem, chain.pem)
-
 7. `list_managed_domains()`
    - No side effects.
    - Returns the full `MANAGED_DOMAINS` list from active config.
@@ -132,7 +118,7 @@ This allows MCP-enabled VS Code chat/agent tooling to launch the project server 
 - File: `scripts/mcp_smoke_test.py`
 - Uses MCP Python client (`stdio_client` + `ClientSession`) to validate:
   1. Server initializes
-  2. Expected tools are registered (`health`, `renew_once`, `generate_test_cert`, `list_managed_domains`, `expiring_in_30_days`, `expiring_within`, `domain_status`, `read_cert_details`)
+  2. Expected tools are registered (`health`, `renew_once`, `list_managed_domains`, `expiring_in_30_days`, `expiring_within`, `domain_status`, `read_cert_details`)
   3. `health` tool executes successfully
 
 ### Safe default command

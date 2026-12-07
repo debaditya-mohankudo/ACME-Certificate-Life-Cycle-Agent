@@ -77,7 +77,7 @@ The main trade-off is reduced throughput for concurrent requests. In this projec
 ## Current Policy
 
 Mutating tools are serialized with a process-wide `asyncio.Lock`:
-- `health`, `renew_once`, `generate_test_cert`
+- `health`, `renew_once`
 
 Read-only tools skip the lock and execute concurrently:
 - `list_managed_domains`, `expiring_in_30_days`, `expiring_within`, `domain_status`, `read_cert_details`

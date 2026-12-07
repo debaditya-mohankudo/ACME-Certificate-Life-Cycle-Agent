@@ -557,25 +557,16 @@ All CA-related MCP inputs are validated in `_resolve_ca_inputs()`:
 **Irreversible and CA-redirecting actions are not offered to MCP clients.**
 Revocation cannot be undone and an LLM client is not an authority to decide it,
 so there is no MCP revocation tool; revocation is a human-run CLI
-(`--revoke-cert`) or the plan/approve/run manifest flow. Tools that write
+(`--revoke-cert`) or the plan/approve/run manifest flow. Test-certificate
+generation is likewise CLI-only (`--generate-test-cert`): it publishes into the
+live cert store. Tools that write
 (`renew_once`) take no CA override and always use the configured directory;
 only `health`, which has no side effects, accepts `ca_input_mode="custom"`.
 `tests/test_mcp_server_security.py::TestIrreversibleActionsNotExposed` fails if
-a revoke tool is registered or a write tool gains a CA parameter.
+a revoke or `generate_test_cert` tool is registered or a write tool gains a CA parameter.
 
 These controls are covered by
 [tests/test_mcp_server_security.py](../tests/test_mcp_server_security.py).
-
-### Path traversal prevention for test certificate generation
-
-`generate_test_cert` validates the requested domain with
-`_validate_domain_for_cert_generation()`:
-
-- rejects empty values,
-- rejects path separators (`/` and `\\`),
-- rejects traversal patterns (`..`) and dot-prefixed names.
-
-This prevents directory escape attacks when writing test certificate artifacts.
 
 ### Side-effect serialization policy
 
@@ -584,7 +575,6 @@ Mutating tools are serialized with a process-wide async lock via
 
 - `health`
 - `renew_once`
-- `generate_test_cert`
 
 Read-only tools explicitly do not acquire serialization (`required=False`):
 

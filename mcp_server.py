@@ -9,12 +9,12 @@ Tools:
   - domain_status: get cert status for one or more domains
   - list_managed_domains: return the configured managed domain list
   - read_cert_details: rich cert inspection — SANs, issuer, serial, CA, validity dates
-  - generate_test_cert: generate self-signed test certificate with configurable validity
 
-Deliberately absent: revocation. It is irreversible, so it is not offered to an
-LLM client at all; an operator revokes through the CLI (--revoke-cert) or the
-plan/approve/run manifest flow. Tools that write never take a CA override:
-only the no-side-effect health check may be pointed at a custom directory.
+Deliberately absent: revocation and test-certificate generation. Revocation is
+irreversible and a generated cert would be published into the live cert store, so
+neither is offered to an LLM client; an operator uses the CLI (--revoke-cert,
+--generate-test-cert) or the plan/approve/run manifest flow.
+Tools that write never take a CA override: only the no-side-effect health check may be pointed at a custom directory.
 """
 from __future__ import annotations
 
@@ -113,24 +113,6 @@ def _build_effective_settings(
         acme_directory_url=acme_directory_url,
         base_settings=config.settings,
     )
-
-
-def _validate_domain_for_cert_generation(domain: str) -> None:
-    """Validate domain to prevent path traversal and directory escape attacks.
-    
-    Ensures domain is:
-    - Non-empty
-    - Does not contain path separators or traversal sequences
-    - Safe to use as a subdirectory within CERT_STORE_PATH
-    """
-    if not domain:
-        raise ValueError("domain cannot be empty")
-    if "/" in domain or "\\" in domain:
-        raise ValueError("domain cannot contain path separators")
-    if ".." in domain or domain.startswith("."):
-        raise ValueError("domain cannot contain path traversal sequences")
-    if domain in {".", ".."}:
-        raise ValueError("invalid domain name")
 
 
 @asynccontextmanager
@@ -469,71 +451,6 @@ async def domain_status(domains: list[str]) -> dict[str, Any]:
             }
     except Exception as e:
         logger.exception("domain_status failed")
-        return {
-            "status": "failed",
-            "error": str(e),
-        }
-
-
-@mcp.tool()
-async def generate_test_cert(
-    domain: str,
-    days: int,
-) -> dict[str, Any]:
-    """Generate a self-signed test certificate with configurable validity period.
-    
-    Certificates are stored in the configured CERT_STORE_PATH, with one directory per domain.
-    
-    Args:
-        domain: Domain name to use as Common Name (CN) in the certificate
-                (must not contain path separators or traversal sequences)
-        days: Validity period in days from now (use negative for expired certs)
-    
-    Returns:
-        Dictionary with status, certificate details, and file paths
-    """
-    try:
-        from scripts.generate_test_cert import generate_self_signed_cert
-        import datetime
-        import config
-        
-        # Validate domain to prevent path traversal attacks
-        _validate_domain_for_cert_generation(domain)
-        
-        # Always use the configured CERT_STORE_PATH (never accept arbitrary paths)
-        store_path = Path(config.settings.CERT_STORE_PATH)
-        output_dir = store_path / domain
-        
-        # Generate the certificate
-        async with _operation_lock(required=True):
-            generate_self_signed_cert(
-                domain=domain,
-                validity_days=days,
-                output_dir=output_dir,
-            )
-        
-        # Calculate expiry status
-        now = datetime.datetime.now(datetime.timezone.utc)
-        not_valid_after = now + datetime.timedelta(days=days)
-        days_remaining = (not_valid_after - now).days
-        status_text = "EXPIRED" if days_remaining < 0 else ("EXPIRING SOON" if days_remaining <= 30 else "VALID")
-        
-        return {
-            "status": "success",
-            "message": f"Generated self-signed certificate for {domain}",
-            "domain": domain,
-            "validity_days": days,
-            "cert_status": status_text,
-            "days_remaining": days_remaining,
-            "output_directory": str(output_dir),
-            "files": [
-                str(output_dir / "cert.pem"),
-                str(output_dir / "privkey.pem"),
-                str(output_dir / "metadata.json"),
-            ],
-        }
-    except Exception as e:
-        logger.exception("generate_test_cert failed")
         return {
             "status": "failed",
             "error": str(e),

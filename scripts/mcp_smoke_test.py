@@ -54,9 +54,11 @@ async def _run(args: argparse.Namespace) -> int:
             missing = expected_tools - available_tools
             if missing:
                 raise RuntimeError(f"Missing expected tools: {sorted(missing)}")
-            revoking = sorted(n for n in available_tools if "revoke" in n.lower())
-            if revoking:
-                raise RuntimeError(f"MCP must not expose revocation: {revoking}")
+            forbidden = sorted(
+                n for n in available_tools if "revoke" in n.lower() or n == "generate_test_cert"
+            )
+            if forbidden:
+                raise RuntimeError(f"MCP must not expose revocation or test-cert generation: {forbidden}")
 
             health_result = await session.call_tool("health", {"ca_input_mode": "config"})
             if health_result.isError:
