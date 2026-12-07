@@ -126,11 +126,11 @@ async def _operation_lock(*, required: bool):
         yield
 
 
-def _run_renew_once(domains: list[str] | None, checkpoint: bool, settings: Settings | None = None) -> dict[str, Any]:
+def _run_renew_once(domains: list[str] | None, settings: Settings | None = None) -> dict[str, Any]:
     from main import run_once
 
     try:
-        return run_once(domains=domains, use_checkpoint=checkpoint, settings=settings)
+        return run_once(domains=domains, settings=settings)
     except SystemExit as exc:
         raise RuntimeError(f"renew_once failed with exit code {exc.code}") from exc
 
@@ -222,7 +222,6 @@ async def health(
 @mcp.tool()
 async def renew_once(
     domains: list[str] | None = None,
-    checkpoint: bool = False,
 ) -> dict[str, Any]:
     """Run one renewal cycle against the CA configured in config.py/.env.
 
@@ -234,7 +233,6 @@ async def renew_once(
         async with _operation_lock(required=True):
             final_state = _run_renew_once(
                 domains=domains,
-                checkpoint=checkpoint,
                 settings=config.settings,
             )
             return {

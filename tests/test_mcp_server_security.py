@@ -149,7 +149,7 @@ class TestIrreversibleActionsNotExposed:
 
         seen = {}
 
-        def fake_run(domains, checkpoint, settings=None):
+        def fake_run(domains, settings=None):
             seen["settings"] = settings
             return {}
 

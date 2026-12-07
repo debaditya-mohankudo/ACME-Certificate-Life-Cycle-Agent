@@ -325,8 +325,8 @@ def test_cli_applies_runtime_overrides_before_action(monkeypatch):
     def _fake_apply_runtime_settings_overrides(**kwargs):
         order.append(("override", kwargs))
 
-    def _fake_run_once(domains=None, use_checkpoint=False):
-        order.append(("run_once", domains, use_checkpoint))
+    def _fake_run_once(domains=None):
+        order.append(("run_once", domains))
         return {}
 
     monkeypatch.setattr(main, "apply_runtime_settings_overrides", _fake_apply_runtime_settings_overrides)
@@ -355,7 +355,7 @@ def test_cli_applies_runtime_overrides_before_action(monkeypatch):
         "acme_directory_url": "https://localhost:14000/dir",
         "optional_finalize_params": None,
     }
-    assert order[1] == ("run_once", ["a.example.com", "b.example.com"], False)
+    assert order[1] == ("run_once", ["a.example.com", "b.example.com"])
 
 
 def test_cli_rejects_unknown_ca_provider(monkeypatch, capsys):
@@ -397,7 +397,6 @@ def test_cli_help_contains_all_supported_flags(monkeypatch, capsys):
         "--revoke-cert",
         "--reason",
         "--domains",
-        "--checkpoint",
         "--expiring",
         "--expiring-in-30-days",
         "--domain-status",

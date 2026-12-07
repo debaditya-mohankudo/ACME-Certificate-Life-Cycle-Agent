@@ -6,7 +6,7 @@ the threat model in [SECURITY.md](SECURITY.md), CA-specific notes in [CA_PROVIDE
 
 ## Supervising a run
 
-Use `--once` from cron, a systemd timer or a Kubernetes Job and alert on any non-zero exit
+Use `--once` from a systemd timer ([example units](USAGE.md#deploy-a-systemd-timer-or-cron-recommended)), cron or a Kubernetes Job and alert on any non-zero exit
 (`1` = could not start or crashed, `2` = ran but one or more domains failed). Details and a
 cron example: [Exit codes](USAGE.md#exit-codes). `--schedule` keeps running and reports no
 per-run exit code.

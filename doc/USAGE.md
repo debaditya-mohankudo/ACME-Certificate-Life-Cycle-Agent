@@ -32,13 +32,65 @@ python main.py --once || logger -t acme-agent "certificate renewal failed (exit 
 
 `--schedule` keeps running and does not report per-run exit codes; use `--once` from a timer when you want one. `--revoke-cert` uses the same codes: `2` means one or more domains failed to revoke (`failed_revocations` is non-empty), so a key that is still trusted is never reported as success.
 
-## Run on a daily schedule
+## Deploy: a systemd timer or cron (recommended)
+
+Let the operating system schedule the run: each run is one process with its own exit code and log. Run `--once`, then `--run-revocations` (approved [scheduled revocations](#scheduled-bulk-revocation); `--once` does not run them). Run them one after the other, never side by side, and run the second even if the first fails.
+
+`/etc/systemd/system/acme-agent.service` (assumes the repo and `.env` in `/opt/acme-agent`, owned by user `acme`):
+
+```ini
+[Unit]
+Description=ACME certificate renewal and approved revocations
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=acme
+WorkingDirectory=/opt/acme-agent
+# Only needed for HTTP-01 standalone mode on port 80.
+AmbientCapabilities=CAP_NET_BIND_SERVICE
+ExecStart=/bin/sh -c '.venv/bin/python main.py --once; renew=$$?; .venv/bin/python main.py --run-revocations; revoke=$$?; [ $$renew -eq 0 ] || exit $$renew; exit $$revoke'
+TimeoutStartSec=1h
+```
+
+`/etc/systemd/system/acme-agent.timer`:
+
+```ini
+[Unit]
+Description=Daily ACME certificate check
+
+[Timer]
+OnCalendar=*-*-* 06:00:00 UTC
+# Run at next boot if the machine was off at 06:00.
+Persistent=true
+
+[Install]
+WantedBy=timers.target
+```
+
+```bash
+sudo systemctl daemon-reload
+sudo systemctl enable --now acme-agent.timer
+systemctl list-timers acme-agent.timer   # next run
+journalctl -u acme-agent.service         # past runs
+```
+
+A non-zero exit leaves the service in `failed`; alert on that (for example with `OnFailure=`).
+
+With cron instead (times are the host's local time):
+
+```cron
+0 6 * * * cd /opt/acme-agent && { .venv/bin/python main.py --once || logger -t acme-agent "renewal failed (exit $?)"; .venv/bin/python main.py --run-revocations || logger -t acme-agent "revocation failed (exit $?)"; }
+```
+
+## Run the built-in scheduler
 
 ```bash
 python main.py --schedule
 ```
 
-Runs immediately on start, then repeats daily at `SCHEDULE_TIME` (default `06:00` UTC).
+For places with no timer, such as the Docker image. Runs immediately on start, then repeats daily at `SCHEDULE_TIME` (default `06:00`) in the **host's local time** (UTC in the Docker image). Each upcoming run is logged with its UTC offset.
 
 ## Override domains for a single run
 
@@ -54,14 +106,6 @@ Use CLI overrides when you want to switch CA without editing `.env`:
 python main.py --once --ca-provider letsencrypt --domains api.example.com
 python main.py --once --ca-provider custom --acme-directory-url https://localhost:14000/dir --domains my.local
 ```
-
-## Enable checkpointing (resume interrupted runs)
-
-```bash
-python main.py --once --checkpoint
-```
-
-Uses LangGraph's `MemorySaver` to checkpoint state after each node. If a run is interrupted mid-flow (e.g., a network failure during finalization), the graph can resume from the last completed node.
 
 ## List domains due for renewal
 

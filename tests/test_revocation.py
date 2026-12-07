@@ -367,7 +367,7 @@ def test_revocation_reporter_with_failures():
 
 def test_revocation_graph_topology():
     """Verify the revocation graph compiles without error."""
-    graph = build_revocation_graph(use_checkpointing=False)
+    graph = build_revocation_graph()
 
     # Should compile without error
     assert graph is not None
@@ -417,7 +417,7 @@ def test_revocation_graph_single_domain_flow(
     # Setup reporter mock
 
     # Build and run graph
-    graph = build_revocation_graph(use_checkpointing=False)
+    graph = build_revocation_graph()
     initial_state = revocation_initial_state(
         domains=["example.com"],
         reason=0,
@@ -474,7 +474,7 @@ def test_revocation_graph_multi_domain_flow(
     # Setup reporter mock
 
     # Build and run graph
-    graph = build_revocation_graph(use_checkpointing=False)
+    graph = build_revocation_graph()
     initial_state = revocation_initial_state(
         domains=["example.com", "api.example.com"],
         reason=1,  # keyCompromise
@@ -538,7 +538,7 @@ def test_revocation_graph_partial_failure(
     # Setup reporter mock
 
     # Build and run graph
-    graph = build_revocation_graph(use_checkpointing=False)
+    graph = build_revocation_graph()
     initial_state = revocation_initial_state(
         domains=["example.com", "api.example.com", "shop.example.com"],
         reason=0,
@@ -606,7 +606,7 @@ def test_nonce_flow_multi_domain_sequence(
     mock_client.revoke_certificate.side_effect = ["revoke-nonce-789", "revoke-nonce-999"]
 
 
-    graph = build_revocation_graph(use_checkpointing=False)
+    graph = build_revocation_graph()
     initial_state = revocation_initial_state(
         domains=["example.com", "api.example.com"],
         reason=0,
@@ -776,18 +776,6 @@ def test_error_log_accumulation_across_failures(mock_read_cert, mock_load_key, m
     assert any("not found" in err for err in result["error_log"])
 
 
-# ── Checkpointing & Resumption Tests ───────────────────────────────────────
-
-def test_revocation_graph_with_checkpointing():
-    """Verify graph compiles correctly with checkpointing enabled."""
-    graph = build_revocation_graph(use_checkpointing=True)
-
-    assert graph is not None
-    assert callable(graph.invoke)
-    # Checkpointing doesn't change the topology, just adds replay capability
-    assert callable(graph.stream)
-
-
 @patch("agent.nodes.revoker.make_client")
 @patch("agent.nodes.revoker.jwslib.load_account_key")
 @patch("agent.nodes.revoker.fs.read_cert_pem")
@@ -824,8 +812,7 @@ def test_revocation_state_resumption_after_interrupt(
     mock_client.revoke_certificate.return_value = "nonce-789"
 
 
-    # Build without checkpointing for this test (checkpointing requires special invoke with config)
-    graph = build_revocation_graph(use_checkpointing=False)
+    graph = build_revocation_graph()
     initial_state = revocation_initial_state(
         domains=["example.com", "api.example.com"],
         reason=0,
@@ -875,7 +862,7 @@ def test_account_creation_failure_handling(
     acme_error = AcmeError(400, {"type": "urn:acme:error:malformed", "detail": "Bad request"}, "nonce-456")
     mock_account_client.create_account.side_effect = acme_error
 
-    graph = build_revocation_graph(use_checkpointing=False)
+    graph = build_revocation_graph()
     initial_state = revocation_initial_state(
         domains=["example.com"],
         reason=0,

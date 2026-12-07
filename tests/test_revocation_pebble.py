@@ -29,7 +29,7 @@ def issued_cert_domain(pebble_settings, tmp_path):
     cert_store = str(tmp_path / "certs")
 
     # Run a full renewal to issue a cert
-    graph = build_graph(use_checkpointing=False)
+    graph = build_graph()
     state = initial_state(
         managed_domains=[domain],
         cert_store_path=cert_store,
@@ -55,7 +55,7 @@ def test_revocation_graph_basic_against_pebble(pebble_settings, tmp_path, issued
     cert_store = str(tmp_path / "certs")
     account_key_path = str(tmp_path / "account.key")
 
-    graph = build_revocation_graph(use_checkpointing=False)
+    graph = build_revocation_graph()
     state = revocation_initial_state(
         domains=[domain],
         reason=0,
@@ -77,7 +77,7 @@ def test_revocation_reason_codes_against_pebble(pebble_settings, tmp_path, issue
     account_key_path = str(tmp_path / "account.key")
 
     # Test with reason=1 (keyCompromise)
-    graph = build_revocation_graph(use_checkpointing=False)
+    graph = build_revocation_graph()
     state = revocation_initial_state(
         domains=[domain],
         reason=1,
@@ -97,7 +97,7 @@ def test_revocation_nonexistent_cert_against_pebble(pebble_settings, tmp_path, i
     cert_store = str(tmp_path / "certs")
     account_key_path = str(tmp_path / "account.key")
 
-    graph = build_revocation_graph(use_checkpointing=False)
+    graph = build_revocation_graph()
     state = revocation_initial_state(
         domains=[domain],
         reason=0,

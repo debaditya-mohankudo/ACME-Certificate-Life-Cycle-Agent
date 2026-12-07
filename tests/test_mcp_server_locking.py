@@ -26,7 +26,7 @@ def test_mutating_tools_always_request_operation_lock(monkeypatch):
     monkeypatch.setattr(
         mcp_server,
         "_run_renew_once",
-        lambda domains, checkpoint, settings=None: {
+        lambda domains, settings=None: {
             "completed_renewals": domains or [],
             "failed_renewals": [],
             "error_log": [],

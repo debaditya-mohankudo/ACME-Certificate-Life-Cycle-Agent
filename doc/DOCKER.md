@@ -26,7 +26,9 @@ docker compose logs -f acme-agent
 ```
 
 The container runs `python main.py --schedule` by default, renewing certificates
-daily at `SCHEDULE_TIME` (default `06:00` UTC).
+daily at `SCHEDULE_TIME` (default `06:00`) in the container's local time, which is
+UTC unless you set `TZ`. On a host with systemd or cron, prefer a timer running
+`--once` ([example](USAGE.md#deploy-a-systemd-timer-or-cron-recommended)).
 
 ### Image contents
 

@@ -33,7 +33,7 @@ def test_full_renewal_flow(pebble_settings):
     """
     from agent.graph import build_graph, initial_state
 
-    graph = build_graph(use_checkpointing=False)
+    graph = build_graph()
     state = initial_state(
         managed_domains=pebble_settings.MANAGED_DOMAINS,
         cert_store_path=pebble_settings.CERT_STORE_PATH,
@@ -182,7 +182,7 @@ def test_full_renewal_flow_dns01(dns_settings):
 
     mock_dns_provider = MagicMock()
 
-    graph = build_graph(use_checkpointing=False)
+    graph = build_graph()
     state = initial_state(
         managed_domains=dns_settings.MANAGED_DOMAINS,
         cert_store_path=dns_settings.CERT_STORE_PATH,

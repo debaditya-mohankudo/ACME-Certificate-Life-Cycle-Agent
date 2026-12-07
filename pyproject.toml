@@ -9,7 +9,6 @@ dependencies = [
     "cryptography>=49.0",
     "josepy>=1.14",
     "langgraph>=0.2",
-    "langgraph-checkpoint>=2.1",
     "pydantic-settings>=2.8",
     "schedule>=1.2",
     "structlog>=25.1",

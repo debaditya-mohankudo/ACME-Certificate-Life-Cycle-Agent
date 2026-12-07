@@ -243,7 +243,7 @@ state_json = {
 
 **Issues:**
 - ❌ Requires custom serialization/deserialization
-- ❌ Checkpoint/recovery becomes harder
+- ❌ Recovery becomes harder
 - ❌ LangGraph's built-in state persistence doesn't work
 
 ### 🔴 5. Multiple Instances Overhead
@@ -308,7 +308,7 @@ client._nonce = "nonce123"
 | **Memory overhead** | 🟢 One client | 🔴 N clients (one per domain) |
 | **Distributed execution** | 🟢 Safe (stateless) | 🔴 Risky (client objects) |
 | **Debuggability** | 🟢 Full nonce trace in logs | 🔴 Nonce hidden in client |
-| **Checkpoint/recovery** | 🟢 Easy (state is checkpoint) | 🔴 Requires custom logic |
+| **Recovery** | 🟢 Easy (state is explicit) | 🔴 Requires custom logic |
 
 ---
 
@@ -368,7 +368,7 @@ def account_registration(state: AgentState, domain: str) -> dict:
 **Reasons:**
 1. **Loss of debuggability** — nonce hidden, harder to trace ACME flow
 2. **Testing nightmare** — state-dependent tests, hard to mock
-3. **Persistence problems** — can't easily checkpoint/restore
+3. **Persistence problems** — can't easily persist or restore
 4. **Distributed execution risk** — unsafe for multi-machine deployment
 5. **Memory overhead** — N clients for N domains
 6. **LangGraph integration** — breaks state visibility, tracing
@@ -424,10 +424,10 @@ The small cost of passing `domain` context to nodes is worth the gains in debugg
 
 ## Idempotency Philosophy
 
-The graph is designed to be **safe to resume or re-run at any node boundary**.
+The graph is designed to be **safe to re-run after stopping at any point**.
 
 This is a first-class design goal, not an afterthought. It matters for:
-- **Crash recovery** — resume a failed run from checkpoint without double-billing or duplicate certs
+- **Crash recovery** — re-run after a failure without corrupting anything on disk
 - **Operator confidence** — running the agent twice is safe; it won't break things
 - **Long-term ops** — scheduled daily runs are sound even if a previous run crashed partway through
 
@@ -448,20 +448,14 @@ The certificate scanner (`certificate_scanner` node) reads existing certs from d
 
 This is the most dangerous crash window. The CA has issued a certificate (order status = `valid`), but it hasn't been persisted to disk yet.
 
-**On checkpoint resume:**
-
-1. LangGraph restores state from the last checkpoint — the `current_order` still contains `certificate_url`
-2. `cert_downloader` re-runs and re-fetches the certificate from `certificate_url` (ACME servers keep issued certs accessible)
-3. `storage_manager` then writes all PEM files **atomically** (temp + fsync + rename — see [CERTIFICATE_STORAGE.md](../CERTIFICATE_STORAGE.md))
-
-**Without checkpointing (`--once` mode):**
+There is no checkpoint to resume from, so the next run does this:
 
 1. The process restarts from scratch
 2. `certificate_scanner` sees the old (near-expiry) cert still on disk
 3. A new ACME order is created — the CA issues a fresh cert (valid operation, CAs allow this)
 4. All files are written atomically, replacing the old cert
 
-**Result:** Either path converges to a valid, consistent cert on disk. No window where a partial write creates a corrupt PEM file.
+**Result:** The re-run converges to a valid, consistent cert on disk. No window where a partial write creates a corrupt PEM file.
 
 ---
 
@@ -526,9 +520,9 @@ The only operation that is **not** replay-safe is the nonce: every signed ACME r
 
 ---
 
-### Philosophy: Resume-Safe Graph Design
+### Philosophy: Re-run-Safe Graph Design
 
-**Every node boundary is a safe checkpoint.**
+**Stopping at any node boundary is safe.**
 
 This follows naturally from:
 
@@ -538,13 +532,11 @@ This follows naturally from:
 
 3. **Atomic writes** — Node outputs that touch disk are atomic. A crash after `os.replace()` leaves a valid file. A crash before leaves the old file intact. There is no intermediate corrupt state.
 
-4. **LangGraph `MemorySaver`** — The checkpoint is written *after* each node completes, so the resume point is always at a clean node boundary.
-
-5. **Nonce freshness** — If a run resumes, the first ACME call fetches a fresh nonce via `get_nonce()`. Stale nonces from the previous run are never replayed.
+4. **Nonce freshness** — On a re-run, the first ACME call fetches a fresh nonce via `get_nonce()`. Stale nonces from the previous run are never replayed.
 
 Together these properties mean:
 
-> **A crash at any point in the graph — before, during, or after any node — converges to correct state after resume or re-run.**
+> **A crash at any point in the graph — before, during, or after any node — converges to correct state on the next run.**
 
 ---
 

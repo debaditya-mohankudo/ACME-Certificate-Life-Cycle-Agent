@@ -7,7 +7,7 @@ storage_manager publishes the staged key together with the new certificate
 
 The CSR is DER-encoded (RFC 8555 §7.4 requires DER for POST /finalize) and
 stored as a hex string in AgentState so it can be serialised safely through
-LangGraph checkpoints.  The private key never enters state.
+LangGraph traces.  The private key never enters state.
 """
 from __future__ import annotations
 

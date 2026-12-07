@@ -79,7 +79,7 @@ package Requirements {
              * are written straight to disk with owner-only permissions.
              *
              * Absolute rather than best-effort, because workflow state is
-             * checkpointed, logged, and passed between nodes: a key that
+             * traced, logged, and passed between nodes: a key that
              * enters it has effectively been published, and that is the one
              * failure here no rerun can undo. */
     }

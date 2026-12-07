@@ -22,7 +22,6 @@ The feature provides:
   retry for transient failures on the current domain before it's logged
   as failed
 - Plain-text summary report
-- Full checkpoint/resume support
 
 ---
 
@@ -49,12 +48,6 @@ python main.py --revoke-cert example.com --reason 4
 
 # Cessation of operation
 python main.py --revoke-cert example.com --reason 5
-```
-
-### With Checkpointing
-
-```bash
-python main.py --revoke-cert example.com api.example.com --checkpoint
 ```
 
 ---
@@ -180,7 +173,7 @@ Deterministic node that formats a human-readable revocation summary.
 Builds and compiles the revocation StateGraph.
 
 ```python
-def build_revocation_graph(use_checkpointing: bool = False):
+def build_revocation_graph():
     """Build and compile the revocation StateGraph."""
     # Returns CompiledGraph ready to invoke()
 ```
@@ -207,7 +200,6 @@ def revocation_initial_state(
 def run_revocation(
     domains: list[str],
     reason: int = 0,
-    use_checkpoint: bool = False,
 ) -> dict:
     """Execute a certificate revocation run and return final state."""
     # Validates reason in {0,1,4,5}

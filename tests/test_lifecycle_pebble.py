@@ -37,7 +37,7 @@ pytestmark = pytest.mark.integration
 
 def _run_agent(pebble_settings, renewal_threshold_days: int) -> dict:
     from agent.graph import build_graph, initial_state
-    graph = build_graph(use_checkpointing=False)
+    graph = build_graph()
     return graph.invoke(
         initial_state(
             managed_domains=pebble_settings.MANAGED_DOMAINS,

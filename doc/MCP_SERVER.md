@@ -92,7 +92,7 @@ uv run python scripts/mcp_smoke_test.py --run-renew
 
 - `health(ca_input_mode: "config"|"custom", ca_provider?: string, acme_directory_url?: string)`
   - Returns non-secret configuration/provider readiness checks.
-- `renew_once(domains?: string[], checkpoint?: bool)`
+- `renew_once(domains?: string[])`
   - Runs one renewal cycle against the CA configured in `config.py`/`.env`; it takes no CA override.
   - If `domains` is omitted, uses `MANAGED_DOMAINS` from `.env`.
 

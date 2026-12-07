@@ -3,8 +3,7 @@ ACME Certificate Lifecycle Agent — CLI entry point.
 
 Usage:
   python main.py --once                 # Run one renewal cycle immediately
-  python main.py --schedule             # Run on the configured schedule (default 06:00 UTC)
-  python main.py --once --checkpoint    # Run with MemorySaver checkpointing
+  python main.py --schedule             # Run daily at SCHEDULE_TIME, host local time (default 06:00)
   python main.py --domains a.com b.com  # Override managed domains for this run
   python main.py --expiring  # Query-only: list domains within RENEWAL_THRESHOLD_DAYS of expiry (no renewals)
   python main.py --expiring-within 14 --json  # Query-only: explicit window, machine-readable output
@@ -86,7 +85,6 @@ def suppress_core_dumps() -> None:
 
 def run_once(
     domains: list[str] | None = None,
-    use_checkpoint: bool = False,
     settings: Any | None = None,
 ) -> dict:
     """Execute one full certificate lifecycle cycle and return final state."""
@@ -103,7 +101,7 @@ def run_once(
     log.info("Starting certificate lifecycle agent for %d domain(s): %s",
              len(effective_domains), ", ".join(effective_domains))
 
-    graph = build_graph(use_checkpointing=use_checkpoint)
+    graph = build_graph()
     state = initial_state(
         managed_domains=effective_domains,
         cert_store_path=effective_settings.CERT_STORE_PATH,
@@ -113,9 +111,7 @@ def run_once(
         webroot_path=effective_settings.WEBROOT_PATH,
     )
 
-    config = {"configurable": {"thread_id": "main"}} if use_checkpoint else None
-
-    final_state = graph.invoke(state, config=config)
+    final_state = graph.invoke(state)
 
     completed = final_state.get("completed_renewals", [])
     failed = final_state.get("failed_renewals", [])
@@ -127,7 +123,6 @@ def run_once(
 def run_revocation(
     domains: list[str],
     reason: int = 0,
-    use_checkpoint: bool = False,
     settings: Any | None = None,
 ) -> dict:
     """Execute a certificate revocation run and return final state."""
@@ -154,7 +149,7 @@ def run_revocation(
     log.info("Starting revocation run for %d domain(s): %s (reason=%d)",
              len(domains), ", ".join(domains), reason)
 
-    graph = build_revocation_graph(use_checkpointing=use_checkpoint)
+    graph = build_revocation_graph()
     state = revocation_initial_state(
         domains=domains,
         reason=reason,
@@ -163,9 +158,7 @@ def run_revocation(
         max_retries=effective_settings.MAX_RETRIES,
     )
 
-    config = {"configurable": {"thread_id": "revocation"}} if use_checkpoint else None
-
-    final_state = graph.invoke(state, config=config)
+    final_state = graph.invoke(state)
 
     revoked = final_state.get("revoked_domains", [])
     failed = final_state.get("failed_revocations", [])
@@ -304,19 +297,19 @@ def _execute_manifest(manifest: dict, s: Any, root: str, now: Any) -> None:
         manifest["status"] = rm.EXECUTED
 
 
-def run_scheduled(domains: list[str] | None = None, use_checkpoint: bool = False) -> None:
+def run_scheduled(domains: list[str] | None = None) -> None:
     """Run the agent on a recurring schedule."""
     import schedule
     import time
     from config import settings
 
     schedule_time = settings.SCHEDULE_TIME
-    log.info("Scheduling daily certificate check at %s UTC", schedule_time)
+    log.info("Scheduling daily certificate check at %s host local time", schedule_time)
 
     def job() -> None:
         log.info("Scheduled run triggered")
         try:
-            run_once(domains=domains, use_checkpoint=use_checkpoint)
+            run_once(domains=domains)
         except Exception as exc:
             log.exception("Scheduled run failed: %s", exc)
         # After renewal, in its own guard: a failed renewal must not skip
@@ -333,7 +326,13 @@ def run_scheduled(domains: list[str] | None = None, use_checkpoint: bool = False
     job()
 
     log.info("Entering schedule loop — press Ctrl+C to stop")
+    announced = None
     while True:
+        next_run = schedule.next_run()
+        if next_run != announced:
+            # next_run is naive local time; log it with its UTC offset.
+            log.info("Next scheduled run: %s", next_run.astimezone().isoformat(timespec="seconds"))
+            announced = next_run
         schedule.run_pending()
         time.sleep(60)
 
@@ -583,7 +582,6 @@ Examples:
   python main.py --schedule
   python main.py --once --domains api.example.com shop.example.com
   python main.py --once --ca-provider custom --acme-directory-url https://localhost:14000/dir
-  python main.py --once --checkpoint
   python main.py --expiring
   python main.py --expiring-within 14 --json
   python main.py --domain-status my.local api.example.com
@@ -668,7 +666,7 @@ Exit codes (--once and --revoke-cert):
     parser.add_argument(
         "--checkpoint",
         action="store_true",
-        help="Enable MemorySaver checkpointing for resumable runs",
+        help=argparse.SUPPRESS,  # deprecated no-op; kept so old command lines still run
     )
     actions.add_argument(
         "--expiring",
@@ -780,6 +778,9 @@ Exit codes (--once and --revoke-cert):
     except ValueError as exc:
         parser.error(str(exc))
 
+    if args.checkpoint:
+        log.warning("--checkpoint is deprecated and does nothing: runs are not resumable; re-run instead")
+
     # ── Command registry for CLI dispatch ────────────────────────────────────
     
     def cmd_domain_status() -> None:
@@ -819,7 +820,7 @@ Exit codes (--once and --revoke-cert):
         success, so any failed_revocations exits EXIT_DOMAINS_FAILED.
         """
         final_state = run_revocation(
-            domains=args.revoke_cert, reason=args.reason, use_checkpoint=args.checkpoint
+            domains=args.revoke_cert, reason=args.reason
         )
         if final_state.get("failed_revocations"):
             sys.exit(EXIT_DOMAINS_FAILED)
@@ -846,13 +847,13 @@ Exit codes (--once and --revoke-cert):
         back rather than a SystemExit, so it never exits on a failed domain.
         A clean run returns normally (exit 0).
         """
-        final_state = run_once(domains=args.domains, use_checkpoint=args.checkpoint)
+        final_state = run_once(domains=args.domains)
         if final_state.get("failed_renewals"):
             sys.exit(EXIT_DOMAINS_FAILED)
     
     def cmd_schedule() -> None:
         """Handler: run on a recurring daily schedule."""
-        run_scheduled(domains=args.domains, use_checkpoint=args.checkpoint)
+        run_scheduled(domains=args.domains)
 
     def cmd_tui() -> None:
         """Handler: launch the interactive terminal UI."""

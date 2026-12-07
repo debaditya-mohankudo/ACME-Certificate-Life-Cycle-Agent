@@ -41,7 +41,6 @@ failures and never raises. See agent/nodes/failure_boundary.py.
 """
 from __future__ import annotations
 
-from langgraph.checkpoint.memory import MemorySaver
 from langgraph.graph import END, START, StateGraph
 
 from agent.nodes.failure_boundary import AccountFailureBoundary, FailureBoundary
@@ -57,12 +56,9 @@ from agent.nodes.router import (
 from agent.state import AgentState
 
 
-def build_graph(use_checkpointing: bool = False):
+def build_graph():
     """
     Build and compile the certificate lifecycle agent's StateGraph.
-
-    Args:
-        use_checkpointing: If True, attach a MemorySaver for resumable runs.
 
     Returns:
         CompiledGraph ready to invoke / stream.
@@ -71,8 +67,7 @@ def build_graph(use_checkpointing: bool = False):
 
     _build_acme_graph(builder)
 
-    checkpointer = MemorySaver() if use_checkpointing else None
-    return builder.compile(checkpointer=checkpointer)
+    return builder.compile()
 
 
 def _build_acme_graph(builder: StateGraph) -> None:

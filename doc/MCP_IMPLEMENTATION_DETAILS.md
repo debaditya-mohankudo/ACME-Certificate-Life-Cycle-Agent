@@ -48,7 +48,7 @@ This document captures the implementation details added to expose this project a
   - Returns:
     - `domain_statuses`
 
-4. `renew_once(domains?: string[], checkpoint?: bool)`
+4. `renew_once(domains?: string[])`
    - Calls existing renewal flow via `main.run_once(...)`.
    - Returns compact outcome:
      - `completed_renewals`

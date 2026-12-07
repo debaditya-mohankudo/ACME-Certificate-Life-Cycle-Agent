@@ -22,7 +22,6 @@ same best-effort behavior rather than aborting the whole run.
 """
 from __future__ import annotations
 
-from langgraph.checkpoint.memory import MemorySaver
 from langgraph.graph import END, START, StateGraph
 
 from agent.nodes.registry import get_node
@@ -30,12 +29,9 @@ from agent.nodes.revocation_router import revocation_loop_router
 from agent.state import AgentState
 
 
-def build_revocation_graph(use_checkpointing: bool = False):
+def build_revocation_graph():
     """
     Build and compile the revocation StateGraph.
-
-    Args:
-        use_checkpointing: If True, attach a MemorySaver for resumable runs.
 
     Returns:
         CompiledGraph ready to invoke / stream.
@@ -77,8 +73,7 @@ def build_revocation_graph(use_checkpointing: bool = False):
     builder.add_edge("revocation_reporter", END)
 
     # ── Compile ───────────────────────────────────────────────────────────
-    checkpointer = MemorySaver() if use_checkpointing else None
-    return builder.compile(checkpointer=checkpointer)
+    return builder.compile()
 
 
 def revocation_initial_state(

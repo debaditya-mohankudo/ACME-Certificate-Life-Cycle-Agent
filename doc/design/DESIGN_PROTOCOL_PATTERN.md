@@ -344,7 +344,7 @@ def test_node_conforms_to_protocol():
 ### Mocking Strategy
 
 ```python
-# tests/test_checkpoint.py
+# tests/conftest.py or a test module
 def fixture_mocked_nodes():
     """Patch registry to inject mock callables."""
     from agent.nodes.registry import NODE_REGISTRY

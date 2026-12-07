@@ -39,7 +39,7 @@ backoff, retry, exponential, scheduler, error handler, integration, protocol, bo
 | `HTTP_CHALLENGE_MODE` | `standalone` | *(acme mode only)* `standalone` or `webroot` |
 | `HTTP_CHALLENGE_PORT` | `80` | *(acme mode only)* Port for the standalone HTTP-01 server |
 | `WEBROOT_PATH` | — | *(acme mode only)* Required when `HTTP_CHALLENGE_MODE=webroot` |
-| `SCHEDULE_TIME` | `06:00` | Daily run time (HH:MM, UTC) |
+| `SCHEDULE_TIME` | `06:00` | `--schedule` only: daily run time (HH:MM, host local time) |
 | `MAX_RETRIES` | `3` | Per-domain retry attempts before skipping |
 | `ACME_INSECURE` | `false` | Disable TLS verification of the CA entirely (sets `session.verify = False`) — **testing only, never in production**; startup logs a WARNING whenever it is true. To trust a private CA, use `ACME_CA_BUNDLE` instead |
 | `ACME_CA_BUNDLE` | — | Path to custom CA certificate bundle for private ACME servers |

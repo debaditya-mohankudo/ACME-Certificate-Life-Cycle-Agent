@@ -27,7 +27,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 
 def _run_cli_once(monkeypatch, final_state: dict) -> None:
     monkeypatch.setattr(main, "apply_runtime_settings_overrides", lambda **_: None)
-    monkeypatch.setattr(main, "run_once", lambda domains=None, use_checkpoint=False: final_state)
+    monkeypatch.setattr(main, "run_once", lambda domains=None: final_state)
     monkeypatch.setattr(sys, "argv", ["main.py", "--once"])
     main.main()
 
@@ -112,10 +112,10 @@ def _fake_settings(tmp_path) -> SimpleNamespace:
 
 def _fake_graph_returning(final_state: dict):
     class _Graph:
-        def invoke(self, state, config=None):
+        def invoke(self, state):
             return final_state
 
-    return lambda use_checkpointing=False: _Graph()
+    return lambda: _Graph()
 
 
 def test_run_once_returns_state_with_failed_domains(monkeypatch, tmp_path):
@@ -136,7 +136,7 @@ def test_mcp_renew_once_keeps_state_on_failed_domains(monkeypatch, tmp_path):
     monkeypatch.setattr(agent.graph, "build_graph", _fake_graph_returning(final_state))
 
     result = mcp_server._run_renew_once(
-        domains=["a.example.com"], checkpoint=False, settings=_fake_settings(tmp_path)
+        domains=["a.example.com"], settings=_fake_settings(tmp_path)
     )
     assert result["failed_renewals"] == ["a.example.com"]
 
@@ -170,6 +170,6 @@ def test_run_revocation_returns_state_on_failed_domains(monkeypatch, tmp_path):
         agent.revocation_graph, "build_revocation_graph", _fake_graph_returning(final_state)
     )
     result = main.run_revocation(
-        domains=["a.example.com"], reason=0, use_checkpoint=False, settings=_fake_settings(tmp_path)
+        domains=["a.example.com"], reason=0, settings=_fake_settings(tmp_path)
     )
     assert result["failed_revocations"] == ["a.example.com"]

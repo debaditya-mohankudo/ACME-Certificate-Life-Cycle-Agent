@@ -461,7 +461,7 @@
         "storage_manager finds the key at storage.filesystem.staged_key_path(cert_store_path, domain); the node itself never reads key content -- write_cert_files loads it only to compare public keys with the leaf"
       ],
       "created_at": "2026-07-03T22:48:21.994659+00:00",
-      "description": "CsrGeneratorNode stages the generated domain private key on disk at certs/.staging/<domain>/privkey.pem (mode 0o600, via storage.filesystem.write_staged_key, only after create_csr succeeds) and stores only the CSR DER (hex-encoded) in state; the private key itself never passes through AgentState/checkpoints or logs, and the live certs/<domain>/privkey.pem is never written by this node.",
+      "description": "CsrGeneratorNode stages the generated domain private key on disk at certs/.staging/<domain>/privkey.pem (mode 0o600, via storage.filesystem.write_staged_key, only after create_csr succeeds) and stores only the CSR DER (hex-encoded) in state; the private key itself never passes through AgentState, traces or logs, and the live certs/<domain>/privkey.pem is never written by this node.",
       "evidence": [
         "agent/nodes/csr.py:CsrGeneratorNode.run",
         "storage/filesystem.py:write_staged_key",
@@ -473,7 +473,7 @@
         "csr_generator never writes the live certs/<domain>/ path; a failure after it leaves the live key and cert unchanged (tests/test_failure_boundary_graph.py::test_failure_after_csr_leaves_live_key_and_cert_unchanged)",
         "write_staged_key removes any leftover staging directory first, so staging never mixes files from two attempts; a failed renewal leaves the staged key (0o600) until the next attempt wipes it or a publish consumes it"
       ],
-      "last_validated": "2026-12-07T03:55:14.575322+00:00",
+      "last_validated": "2026-12-07T22:10:35.561481+00:00",
       "module": "agent/nodes/csr.py",
       "name": "domain-privkey-never-in-state",
       "related": [
@@ -845,11 +845,11 @@
     "renewal-graph-single-acme-topology": {
       "confidence": 0.8,
       "contracts": [
-        "build_graph(use_checkpointing) returns a compiled StateGraph over AgentState whose nodes all come from agent.nodes.registry.get_node",
-        "A retry from error_handler re-enters order_initializer for the SAME domain via retry_scheduler, never via pick_next_domain"
+        "A retry from error_handler re-enters order_initializer for the SAME domain via retry_scheduler, never via pick_next_domain",
+        "build_graph() returns a compiled StateGraph over AgentState whose nodes all come from agent.nodes.registry.get_node"
       ],
       "created_at": "2026-12-07T02:51:50.907356+00:00",
-      "description": "build_graph() wires one fixed ACME renewal topology (scanner -> planner -> account -> per-domain order/challenge/csr/finalize/download/store loop -> reporter). No config value selects a different node set; the only build-time option is use_checkpointing (MemorySaver). Every per-domain node is wrapped in FailureBoundary and has a step_failed edge to error_handler (storage_manager records its own failures instead); acme_account_setup is wrapped in AccountFailureBoundary and routes account_failed -> summary_reporter (task:2f27cd6c).",
+      "description": "build_graph() wires one fixed ACME renewal topology (scanner -> planner -> account -> per-domain order/challenge/csr/finalize/download/store loop -> reporter). It takes no arguments and attaches no checkpointer: a run is never resumed, a new run starts from the certificates on disk (task:e03e99e7). Every per-domain node is wrapped in FailureBoundary and has a step_failed edge to error_handler (storage_manager records its own failures instead); acme_account_setup is wrapped in AccountFailureBoundary and routes account_failed -> summary_reporter (task:2f27cd6c).",
       "evidence": [
         "agent/graph.py:build_graph",
         "agent/graph.py:_build_acme_graph",
@@ -862,7 +862,7 @@
         "Every per-domain step except storage_manager has a failure edge to error_handler; an exception never escapes graph.invoke",
         "A failed acme_account_setup goes straight to summary_reporter with every pending domain recorded failed"
       ],
-      "last_validated": "2026-12-07T03:09:28.736446+00:00",
+      "last_validated": "2026-12-07T22:10:34.115410+00:00",
       "module": "agent/graph.py",
       "name": "renewal-graph-single-acme-topology",
       "related": []
@@ -1027,6 +1027,27 @@
         "atomic-write-tmp-fsync-rename"
       ]
     },
+    "scheduling-timer-first-local-time": {
+      "confidence": 0.8,
+      "contracts": [
+        "--once never executes revocation manifests; a timer deployment must also run --run-revocations, even when --once fails",
+        "--checkpoint is accepted as a hidden no-op that logs a deprecation warning"
+      ],
+      "created_at": "2026-12-07T22:10:37.782279+00:00",
+      "description": "The recommended deployment is an OS timer running --once then --run-revocations sequentially (doc/USAGE.md). --schedule is the fallback (Docker): SCHEDULE_TIME is host local time and each next run is logged with its UTC offset.",
+      "evidence": [
+        "main.py:run_scheduled",
+        "main.py:main",
+        "tests/test_scheduler_cli.py"
+      ],
+      "invariants": [
+        "Renewal and revocation runs are never started side by side: there is no inter-process lock"
+      ],
+      "last_validated": "2026-12-07T22:10:37.782298+00:00",
+      "module": "main.py",
+      "name": "scheduling-timer-first-local-time",
+      "related": []
+    },
     "staged-key-versioned-symlink-publish": {
       "confidence": 0.9,
       "contracts": [
@@ -1061,6 +1082,6 @@
     "extracted_at": "2026-07-04T03:55:16.785719+00:00",
     "last_reviewed": "2026-07-14T23:01:26.831965+00:00",
     "note": "validated at 537226e0c7be97d19517385e35523d0b6158c5c4; deep-corrected evidence for config.py/main.py/scanner.py/storage.py-derived concepts (drifted line ranges from AcmeConfig/SpiffeConfig split + CLI additions), fast-path bumped last_validated for concepts whose module had zero commits since prior extraction commit 4d79b09a1a0699e9807113c883511f6001034b73",
-    "updated_at": "2026-12-07T21:52:55.722896+00:00"
+    "updated_at": "2026-12-07T22:10:37.782356+00:00"
   }
 }

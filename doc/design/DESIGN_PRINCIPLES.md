@@ -37,7 +37,7 @@ This is the overriding principle. All other principles exist to serve it.
 2. Security (key isolation, atomic writes, no hidden state)
 3. Auditability (every action traceable through the graph)
 4. Determinism (reproducible behaviour given the same inputs)
-5. Reliability (bounded retries, safe checkpoint/resume)
+5. Reliability (bounded retries, safe re-run)
 6. Throughput (last — never worth compromising the above)
 
 A change that improves performance at the cost of any item above it in this list is wrong by definition.
@@ -50,7 +50,7 @@ A change that improves performance at the cost of any item above it in this list
 
 The `AcmeClient` holds no mutable state. Every value the client needs — the current nonce, the account URL, the order URL — lives in `AgentState` and is passed in explicitly.
 
-**Why:** A stateless client is trivially testable, reproducible, and safe to recreate across nodes or machines. Hiding nonce in a client instance breaks checkpoint/restore and makes parallelization unsafe. The small cost of passing one extra argument is worth the gains in debuggability.
+**Why:** A stateless client is trivially testable, reproducible, and safe to recreate across nodes or machines. Hiding nonce in a client instance breaks replay from state and makes parallelization unsafe. The small cost of passing one extra argument is worth the gains in debuggability.
 
 **Nonce ownership:** `AgentState.current_nonce` is the single source of truth for nonces between graph node boundaries. The `AcmeClient` must never store a nonce as instance state (`self.*`). Method-local nonce handling is acceptable and in two cases RFC-required:
 - `_post_signed` consumes a fresh nonce from a `badNonce` error response within the same call (RFC 8555 § 6.5)
@@ -84,9 +84,9 @@ No node infers or classifies: which domains are renewed, and in what order, is c
 
 ## 4. Every Node is Idempotent
 
-The graph is safe to resume or re-run at any node boundary. A crash at any point — before, during, or after any node — converges to correct state after resume or re-run.
+The graph is safe to re-run after stopping at any point. A crash — before, during, or after any node — converges to correct state on the next run.
 
-**Why:** LangGraph checkpoints after each node. ACME operations (account creation, finalization, certificate download) are replay-safe by protocol design. Atomic writes ensure no corrupt intermediate state is ever visible on disk. Together these make the system robust for unattended, long-running ops.
+**Why:** There is no checkpoint or resume: a new run starts from the certificates on disk. ACME operations (account creation, finalization, certificate download) are replay-safe by protocol design. Atomic writes ensure no corrupt intermediate state is ever visible on disk. Together these make the system robust for unattended, long-running ops.
 
 → Full analysis: [DESIGN_STATEFUL_CLIENT_ANALYSIS.md — Idempotency Philosophy](DESIGN_STATEFUL_CLIENT_ANALYSIS.md#idempotency-philosophy)
 
@@ -130,7 +130,7 @@ When there is a choice between processing domains concurrently (faster) and proc
 
 **Why:** Cert renewal is a low-frequency, high-reliability operation — typically once per domain per 60–90 days. Throughput is not the constraint. Correctness and operational predictability are. A single cert renewed successfully in 5 minutes is better than three renewals attempted in parallel with a 20% chance of nonce collisions.
 
-**Determinism is load-bearing, not a preference.** Nonce sequencing (RFC 8555 § 6.5), LangGraph checkpoint reproducibility, and auditability all depend on a deterministic execution order. Treating sequentiality as optional — even for a subset of domains — unravels multiple invariants simultaneously. This is why Hard Invariant 4 in CLAUDE.md (no concurrent ACME operations) admits no exceptions.
+**Determinism is load-bearing, not a preference.** Nonce sequencing (RFC 8555 § 6.5), reproducible runs, and auditability all depend on a deterministic execution order. Treating sequentiality as optional — even for a subset of domains — unravels multiple invariants simultaneously. This is why Hard Invariant 4 in CLAUDE.md (no concurrent ACME operations) admits no exceptions.
 
 ---
 
@@ -148,7 +148,7 @@ All CA-specific behavior (directory URL, EAB requirement, key format) is isolate
 
 Every node that makes a network call is a named node in the LangGraph graph. No network calls are buried in utility functions called silently from within a node.
 
-**Why:** Named nodes appear in LangSmith traces, checkpoint history, and interrupt/resume boundaries. A network call hidden in a helper function is invisible to the graph — it can't be interrupted, observed, or retried independently. The graph topology *is* the program's visible behavior.
+**Why:** Named nodes appear in LangSmith traces. A network call hidden in a helper function is invisible to the graph — it can't be observed or retried independently. The graph topology *is* the program's visible behavior.
 
 → See: [HOW_IT_WORKS.md](../HOW_IT_WORKS.md), [agent/graph.py](../../agent/graph.py)
 
@@ -223,7 +223,6 @@ LangGraph requires names at registration time: `add_node("name", callable)`. The
 
 - `tests/test_node_base.py` validates the `NodeCallable` Protocol contract
 - `tests/test_node_classes.py` exercises node classes directly
-- Checkpoint tests mock callable classes by patching constructors
 
 → See: [doc/DESIGN_PROTOCOL_PATTERN.md](DESIGN_PROTOCOL_PATTERN.md), [agent/nodes/base.py](../../agent/nodes/base.py), [tests/test_node_base.py](../../tests/test_node_base.py), [tests/test_node_classes.py](../../tests/test_node_classes.py)
 
@@ -273,7 +272,7 @@ Certificate revocation uses a dedicated LangGraph state machine (`agent/revocati
 | Stateless client | `AcmeClient` is a function, not an object | `acme/client.py` |
 | Sequential domains | One domain at a time | `agent/nodes/router.py` |
 | Judgment is advisory | No model output in renewal decisions | `agent/nodes/planner.py` |
-| Idempotent nodes | Safe to resume at any boundary | `agent/graph.py` |
+| Idempotent nodes | Safe to re-run after any stop | `agent/graph.py` |
 | Isolated retry logic | error_handler → retry_scheduler | `agent/nodes/retry_scheduler.py` |
 | Atomic writes | temp + fsync + rename | `storage/atomic.py` |
 | Key off state | Account key on disk only | `agent/nodes/account.py` |

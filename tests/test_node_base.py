@@ -62,7 +62,7 @@ def test_main_graph_uses_callable_registered_nodes(monkeypatch):
     monkeypatch.setitem(node_registry.NODE_REGISTRY, "renewal_planner", _FakePlannerNode)
     monkeypatch.setitem(node_registry.NODE_REGISTRY, "summary_reporter", _FakeReporterNode)
 
-    graph = main_graph.build_graph(use_checkpointing=False)
+    graph = main_graph.build_graph()
     state = main_graph.initial_state(managed_domains=["example.com"])
     graph.invoke(state)
 

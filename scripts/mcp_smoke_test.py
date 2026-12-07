@@ -70,7 +70,7 @@ async def _run(args: argparse.Namespace) -> int:
             print(f"[OK] health provider={health.get('provider')}")
 
             if args.run_renew:
-                renew_args: dict[str, Any] = {"checkpoint": args.checkpoint}
+                renew_args: dict[str, Any] = {}
                 if args.domains:
                     renew_args["domains"] = args.domains
                 renew_result = await session.call_tool("renew_once", renew_args)
@@ -94,7 +94,6 @@ def _build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="Smoke test the local MCP server")
     parser.add_argument("--run-renew", action="store_true", help="Also call renew_once")
     parser.add_argument("--domains", nargs="+", help="Domains to pass to renew_once")
-    parser.add_argument("--checkpoint", action="store_true", help="Enable checkpoint mode")
     return parser
 
 
