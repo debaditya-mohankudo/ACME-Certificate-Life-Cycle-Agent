@@ -119,6 +119,31 @@ The revocation graph:
 
 If a certificate file is not found, revocation fails for that domain and continues with the next one (best-effort).
 
+### Scheduled bulk revocation
+
+Revocation cannot be undone, so the scheduler never picks targets. You plan and approve an exact list; `--schedule` (or `--run-revocations` from a timer) then carries it out once it is due.
+
+```bash
+# 1. Preview and store a PENDING manifest. Contacts no CA; revokes nothing.
+python main.py --plan-revocation a.example.com b.example.com --reason 4 --not-before 2026-12-09T02:00:00Z
+
+# 2. Approve it by echoing back the digest the preview printed.
+python main.py --approve-revocation <id> --digest <sha256>
+
+# 3. --schedule runs approved, due manifests after each renewal cycle. Or, from a timer:
+python main.py --run-revocations
+```
+
+`--not-before` needs a timezone and defaults to now. Domains are sorted and de-duplicated; every domain must have a certificate on disk. A manifest is bound to the serial of each certificate at plan time and is never executed if:
+
+| Status | Cause |
+|---|---|
+| `stale` | a certificate changed (e.g. was renewed) after approval |
+| `expired` | more than 7 days past `--not-before` without running |
+| `invalid` | the manifest file no longer matches its digest |
+
+Each manifest runs at most once. `executing`, `partial`, `failed` and the statuses above are never retried automatically; read the log and plan a new manifest. Manifests are JSON files in `REVOCATION_MANIFEST_PATH` (default `./revocations`) and record per-domain `revoked`/`failed` outcomes. `--run-revocations` exits `2` unless every manifest it touched finished `executed`.
+
 ## Run as MCP server
 
 ```bash

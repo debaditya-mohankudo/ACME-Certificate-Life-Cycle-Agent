@@ -36,6 +36,7 @@ backoff, retry, exponential, scheduler, error handler, integration, protocol, bo
 | `RENEWAL_THRESHOLD_DAYS` | `30` | Renew when fewer than N days remain |
 | `CERT_STORE_PATH` | `./certs` | Root directory for PEM files |
 | `ACCOUNT_KEY_PATH` | `./account.key` | Path to persist the ACME account key |
+| `REVOCATION_MANIFEST_PATH` | `./revocations` | Directory of scheduled-revocation manifests (see USAGE.md) |
 | `HTTP_CHALLENGE_MODE` | `standalone` | *(acme mode only)* `standalone` or `webroot` |
 | `HTTP_CHALLENGE_PORT` | `80` | *(acme mode only)* Port for the standalone HTTP-01 server |
 | `WEBROOT_PATH` | — | *(acme mode only)* Required when `HTTP_CHALLENGE_MODE=webroot` |

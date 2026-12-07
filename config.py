@@ -65,6 +65,7 @@ class Settings(BaseSettings):
     # ── Storage ────────────────────────────────────────────────────────────
     CERT_STORE_PATH: str = "./certs"
     ACCOUNT_KEY_PATH: str = "./account.key"
+    REVOCATION_MANIFEST_PATH: str = "./revocations"
     KEY_TYPE: Literal["rsa", "ecc"] = "rsa"
     DOMAIN_KEY_SIZE: int = 2048
     ECC_CURVE: Literal["secp256r1", "secp384r1", "secp521r1"] = "secp256r1"

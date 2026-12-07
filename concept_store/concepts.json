@@ -132,6 +132,26 @@
         "renewal-graph-single-acme-topology"
       ]
     },
+    "ari-certificate-id-offline": {
+      "confidence": 0.8,
+      "contracts": [
+        "Certificate ID is derived offline from the PEM and matches the RFC 9773 appendix vector.",
+        "A cert whose ID cannot be computed (e.g. no AKI) yields no ID, so ARI is skipped for it and the threshold rule applies."
+      ],
+      "created_at": "2026-12-07T08:57:04.093229+00:00",
+      "description": "Computes the RFC 9773 certificate ID (base64url(AKI keyIdentifier) + '.' + base64url(serial DER)) from the PEM alone, with no network call.",
+      "evidence": [
+        "acme/ari.py",
+        "tests/test_ari.py"
+      ],
+      "invariants": [
+        "Verified only against the RFC vector and synthetic certs; behaviour on real CA certs is unverified (needs Pebble or a staging CA)."
+      ],
+      "last_validated": "2026-12-07T08:57:04.093271+00:00",
+      "module": "acme/ari.py",
+      "name": "ari-certificate-id-offline",
+      "related": []
+    },
     "atomic-write-tmp-fsync-rename": {
       "confidence": 0.9,
       "contracts": [
@@ -1048,6 +1068,30 @@
         "mcp-temporary-settings-override-contextmanager"
       ]
     },
+    "scheduled-revocation-approved-manifest": {
+      "confidence": 0.8,
+      "contracts": [
+        "The scheduler executes only manifests with status approved that are due, unexpired (7 days from not_before), intact against their SHA-256 digest, and whose on-disk certificate serials equal the approved ones.",
+        "Approval requires the full digest from the plan preview; planning contacts no CA and an already-planned or approved manifest is never reset by re-planning."
+      ],
+      "created_at": "2026-12-07T09:01:33.381643+00:00",
+      "description": "Scheduled bulk revocation: an operator plans and approves an exact domain list; --schedule/--run-revocations then runs it once, sequentially in (not_before, id) order.",
+      "evidence": [
+        "storage/revocation_manifest.py",
+        "main.py",
+        "tests/test_revocation_schedule.py"
+      ],
+      "invariants": [
+        "executing is written before the first revokeCert request and every non-approved status is terminal for the scheduler: a manifest runs at most once and is never auto-retried.",
+        "Domains are sorted and de-duplicated; manifest files are written with atomic_write_text."
+      ],
+      "last_validated": "2026-12-07T09:01:33.381643+00:00",
+      "module": "storage/revocation_manifest.py",
+      "name": "scheduled-revocation-approved-manifest",
+      "related": [
+        "atomic-write-tmp-fsync-rename"
+      ]
+    },
     "staged-key-versioned-symlink-publish": {
       "confidence": 0.9,
       "contracts": [
@@ -1082,6 +1126,6 @@
     "extracted_at": "2026-07-04T03:55:16.785719+00:00",
     "last_reviewed": "2026-07-14T23:01:26.831965+00:00",
     "note": "validated at 537226e0c7be97d19517385e35523d0b6158c5c4; deep-corrected evidence for config.py/main.py/scanner.py/storage.py-derived concepts (drifted line ranges from AcmeConfig/SpiffeConfig split + CLI additions), fast-path bumped last_validated for concepts whose module had zero commits since prior extraction commit 4d79b09a1a0699e9807113c883511f6001034b73",
-    "updated_at": "2026-12-07T08:53:50.180418+00:00"
+    "updated_at": "2026-12-07T09:01:33.381643+00:00"
   }
 }

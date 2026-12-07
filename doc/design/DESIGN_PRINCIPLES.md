@@ -257,7 +257,17 @@ Certificate revocation uses a dedicated LangGraph state machine (`agent/revocati
 
 **Why:** Revocation has different semantics from renewal. It loops at domain granularity (no retry handler), produces no new certificates, and is typically triggered on-demand rather than scheduled. A separate graph keeps the renewal graph focused and makes revocation behavior explicit.
 
-**No retry logic:** Revocation failures (404 Not Found, 403 Unauthorized) are logged and the loop continues (best-effort). Unlike renewal, which retries transient errors, revocation failures typically indicate protocol or policy violations that retrying won't fix.
+**Bounded retries, narrow scope:** only transient errors (rate limiting, 5xx, connection failures) are retried, per domain, with the renewal backoff formula. Policy and protocol failures (unauthorized, alreadyRevoked, malformed, missing cert file) are logged and the loop continues (best-effort). Exhausting the budget falls back to the same best-effort behaviour.
+
+### Scheduled bulk revocation runs only operator-approved manifests
+
+`--schedule` also executes revocations, but the scheduler never chooses what to revoke. An operator runs `--plan-revocation` (preview: sorted, de-duplicated domains, each bound to the serial of the certificate currently on disk, plus reason and not-before) and `--approve-revocation <id> --digest <sha256>`; the digest must be copied from the preview. `run_due_revocations` (`main.py`) then executes only manifests that are approved, due, within 7 days of not-before, intact against their digest, and whose on-disk serials still match.
+
+**Why not a standing rule:** revocation cannot be undone, and an automated selector is exactly the "judgment takes an action" case this project refuses. A rule that is wrong, or stale local state, would revoke live certificates with no human having seen the list.
+
+**Fail toward doing nothing:** each manifest runs at most once. `executing` is persisted before the first CA request and is terminal for the scheduler, as are `partial`, `failed`, `stale`, `expired` and `invalid`. A crash, a renewal between approval and execution, or a missed week yields no revocation, not a late or different one. Recovery is a new plan. Manifests run sequentially in `(not_before, id)` order, after the renewal cycle, in their own failure guard.
+
+→ See: [storage/revocation_manifest.py](../../storage/revocation_manifest.py), [main.py](../../main.py) (`run_due_revocations()`)
 
 → See: [agent/revocation_graph.py](../../agent/revocation_graph.py), [agent/nodes/revoker.py](../../agent/nodes/revoker.py), [main.py](../../main.py) (`run_revocation()`)
 

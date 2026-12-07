@@ -39,7 +39,8 @@ acme-agent/
 │   └── ari.py                   # RFC 9773 ARI: offline certificate ID, window parsing, deterministic selection point
 │
 ├── storage/
-│   └── filesystem.py            # PEM read/write, expiry parsing, metadata
+│   ├── filesystem.py            # PEM read/write, expiry parsing, metadata
+│   └── revocation_manifest.py   # Plan/approve/validate scheduled-revocation manifests (atomic JSON)
 │
 ├── agent/
 │   ├── state.py                 # AgentState, CertRecord, AcmeOrder TypedDicts

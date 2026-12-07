@@ -183,6 +183,136 @@ def run_revocation(
     return final_state
 
 
+def plan_revocation(
+    domains: list[str],
+    reason: int,
+    not_before: str | None,
+    settings: Any | None = None,
+) -> dict:
+    """Write a pending revocation manifest and print its preview. Contacts no CA."""
+    import config
+    from datetime import datetime, timezone
+    from storage import revocation_manifest as rm
+
+    s = settings or config.settings
+    now = datetime.now(timezone.utc)
+    try:
+        nb = rm.parse_not_before(not_before) if not_before else now
+        manifest = rm.plan(s.REVOCATION_MANIFEST_PATH, s.CERT_STORE_PATH, domains, reason, nb, now)
+    except rm.ManifestError as exc:
+        log.error("Cannot plan revocation: %s", exc)
+        sys.exit(EXIT_STARTUP_ERROR)
+
+    print(f"Revocation manifest {manifest['id']} ({manifest['status']})")
+    print(f"  reason:     {manifest['reason']}")
+    print(f"  not before: {manifest['not_before']}")
+    for d in manifest["domains"]:
+        print(f"  - {d}  serial={manifest['serials'][d]}  expires={manifest['not_after'][d]}")
+    print(f"  digest:     {manifest['digest']}")
+    if manifest["status"] == rm.PENDING:
+        print(
+            f"Nothing will be revoked until approved:\n"
+            f"  python main.py --approve-revocation {manifest['id']} --digest {manifest['digest']}"
+        )
+    return manifest
+
+
+def approve_revocation(manifest_id: str, digest: str | None, settings: Any | None = None) -> dict:
+    """Approve a pending manifest by echoing back the digest shown in its preview."""
+    import config
+    from datetime import datetime, timezone
+    from storage import revocation_manifest as rm
+
+    s = settings or config.settings
+    try:
+        if not digest:
+            raise rm.ManifestError("--digest is required: copy it from the --plan-revocation preview")
+        full_id = rm.find_unambiguous(s.REVOCATION_MANIFEST_PATH, manifest_id)
+        manifest = rm.approve(s.REVOCATION_MANIFEST_PATH, full_id, digest, datetime.now(timezone.utc))
+    except rm.ManifestError as exc:
+        log.error("Cannot approve revocation: %s", exc)
+        sys.exit(EXIT_STARTUP_ERROR)
+    log.info("Approved revocation manifest %s (%d domain(s), not before %s)",
+             manifest["id"], len(manifest["domains"]), manifest["not_before"])
+    return manifest
+
+
+def run_due_revocations(settings: Any | None = None, now: Any | None = None) -> list[dict]:
+    """Execute approved manifests that are due, one at a time, in a fixed order.
+
+    The scheduler never selects targets: it only carries out manifests an
+    operator approved. Each manifest is run at most once, ever — "executing"
+    is persisted before the first request, and a manifest left in any
+    non-approved status is never retried here. Returns the manifests it
+    touched; a manifest that did not fully succeed has status != "executed".
+    """
+    import config
+    from datetime import datetime, timezone
+    from storage import revocation_manifest as rm
+
+    s = settings or config.settings
+    now = now or datetime.now(timezone.utc)
+    root = s.REVOCATION_MANIFEST_PATH
+    touched: list[dict] = []
+
+    for manifest in rm.list_manifests(root):
+        if manifest.get("status") != rm.APPROVED:
+            continue
+        mid = manifest.get("id", "?")
+        try:
+            if not rm.integrity_ok(manifest):
+                log.error("Revocation manifest %s does not match its digest; not executing", mid)
+                manifest["status"] = rm.INVALID
+            elif not rm.is_due(manifest, now):
+                continue
+            elif rm.is_expired(manifest, now):
+                log.error("Revocation manifest %s expired (not before %s); not executing",
+                          mid, manifest["not_before"])
+                manifest["status"] = rm.EXPIRED
+            else:
+                stale = rm.serial_mismatches(manifest, s.CERT_STORE_PATH)
+                if stale:
+                    log.error("Revocation manifest %s is stale: certificate changed for %s; not executing",
+                              mid, ", ".join(stale))
+                    manifest["status"] = rm.STALE
+                    manifest["outcome"] = {"stale_domains": stale}
+                else:
+                    _execute_manifest(manifest, s, root, now)
+        except Exception as exc:  # one bad manifest must not stop the rest
+            log.exception("Revocation manifest %s failed unexpectedly: %s", mid, exc)
+            manifest["status"] = rm.FAILED
+            manifest["outcome"] = {"error": str(exc)}
+        rm.save(root, manifest)
+        touched.append(manifest)
+    return touched
+
+
+def _execute_manifest(manifest: dict, s: Any, root: str, now: Any) -> None:
+    from storage import revocation_manifest as rm
+
+    manifest["status"] = rm.EXECUTING
+    rm.save(root, manifest)  # persisted before any request reaches the CA
+    log.info("Executing revocation manifest %s: %d domain(s), reason=%d",
+             manifest["id"], len(manifest["domains"]), manifest["reason"])
+    try:
+        final_state = run_revocation(
+            domains=manifest["domains"], reason=manifest["reason"], settings=s
+        )
+    except SystemExit:
+        manifest["status"] = rm.FAILED
+        manifest["outcome"] = {"error": "run_revocation refused to start"}
+        return
+    revoked = list(final_state.get("revoked_domains", []))
+    failed = list(final_state.get("failed_revocations", []))
+    manifest["outcome"] = {"revoked": revoked, "failed": failed}
+    if failed and revoked:
+        manifest["status"] = rm.PARTIAL
+    elif failed or not revoked:
+        manifest["status"] = rm.FAILED
+    else:
+        manifest["status"] = rm.EXECUTED
+
+
 def run_scheduled(domains: list[str] | None = None, use_checkpoint: bool = False) -> None:
     """Run the agent on a recurring schedule."""
     import schedule
@@ -198,6 +328,13 @@ def run_scheduled(domains: list[str] | None = None, use_checkpoint: bool = False
             run_once(domains=domains, use_checkpoint=use_checkpoint)
         except Exception as exc:
             log.exception("Scheduled run failed: %s", exc)
+        # After renewal, in its own guard: a failed renewal must not skip
+        # approved revocations, and vice versa. Executes only operator-approved
+        # manifests (see storage/revocation_manifest.py).
+        try:
+            run_due_revocations()
+        except (Exception, SystemExit) as exc:
+            log.exception("Scheduled revocation run failed: %r", exc)
 
     schedule.every().day.at(schedule_time).do(job)
 
@@ -449,6 +586,9 @@ Examples:
   python main.py --domain-status my.local api.example.com
   python main.py --revoke-cert example.com api.example.com
   python main.py --revoke-cert example.com --reason 4
+  python main.py --plan-revocation a.example.com b.example.com --reason 4 --not-before 2026-12-09T02:00:00Z
+  python main.py --approve-revocation <id> --digest <sha256 from the plan>
+  python main.py --run-revocations
 
 Exit codes (--once and --revoke-cert):
   0  all due certificates renewed (or revoked), or nothing was due
@@ -480,6 +620,34 @@ Exit codes (--once and --revoke-cert):
         nargs="+",
         metavar="DOMAIN",
         help="Revoke certificates for one or more domains",
+    )
+    actions.add_argument(
+        "--plan-revocation",
+        nargs="+",
+        metavar="DOMAIN",
+        help="Preview and store a PENDING revocation manifest for later scheduled "
+             "execution (contacts no CA). Use --reason and --not-before",
+    )
+    actions.add_argument(
+        "--approve-revocation",
+        metavar="ID",
+        help="Approve a pending manifest; requires --digest from its preview",
+    )
+    actions.add_argument(
+        "--run-revocations",
+        action="store_true",
+        help="Execute approved manifests that are due, then exit (--schedule does this daily)",
+    )
+    parser.add_argument(
+        "--digest",
+        metavar="SHA256",
+        help="Manifest digest shown by --plan-revocation (with --approve-revocation)",
+    )
+    parser.add_argument(
+        "--not-before",
+        dest="not_before",
+        metavar="ISO8601",
+        help="Earliest time a planned revocation may run, with timezone, e.g. 2026-12-09T02:00:00Z (default: now)",
     )
     parser.add_argument(
         "--reason",
@@ -556,6 +724,9 @@ Exit codes (--once and --revoke-cert):
             or parsed_args.schedule
             or parsed_args.tui
             or parsed_args.revoke_cert
+            or bool(parsed_args.plan_revocation)
+            or bool(parsed_args.approve_revocation)
+            or parsed_args.run_revocations
             or parsed_args.expiring
             or parsed_args.expiring_in_30_days
             or bool(parsed_args.domain_status)
@@ -621,6 +792,20 @@ Exit codes (--once and --revoke-cert):
         if final_state.get("failed_revocations"):
             sys.exit(EXIT_DOMAINS_FAILED)
     
+    def cmd_plan_revocation() -> None:
+        """Handler: store a pending revocation manifest and print its preview."""
+        plan_revocation(args.plan_revocation, args.reason, args.not_before)
+
+    def cmd_approve_revocation() -> None:
+        """Handler: approve a pending revocation manifest."""
+        approve_revocation(args.approve_revocation, args.digest)
+
+    def cmd_run_revocations() -> None:
+        """Handler: run due approved manifests; exit 2 unless all fully succeeded."""
+        touched = run_due_revocations()
+        if any(m["status"] != "executed" for m in touched):
+            sys.exit(EXIT_DOMAINS_FAILED)
+
     def cmd_once() -> None:
         """Handler: run one renewal cycle immediately.
 
@@ -656,6 +841,9 @@ Exit codes (--once and --revoke-cert):
         "expiring": (args.expiring or args.expiring_in_30_days, cmd_expiring),
         "generate_test_cert": (bool(args.generate_test_cert), cmd_generate_test_cert),
         "revoke_cert": (bool(args.revoke_cert), cmd_revoke_cert),
+        "plan_revocation": (bool(args.plan_revocation), cmd_plan_revocation),
+        "approve_revocation": (bool(args.approve_revocation), cmd_approve_revocation),
+        "run_revocations": (args.run_revocations, cmd_run_revocations),
         "once": (args.once, cmd_once),
         "schedule": (args.schedule, cmd_schedule),
         "tui": (args.tui, cmd_tui),

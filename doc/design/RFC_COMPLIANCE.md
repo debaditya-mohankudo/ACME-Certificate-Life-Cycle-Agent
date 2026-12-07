@@ -224,7 +224,7 @@ This guarantees no partial writes are ever visible, even on power loss mid-write
 | Wildcard certificates (`*.example.com`) | DNS-01 is required; automation is provider-specific; domains must be listed explicitly |
 | Pre-authorization | ACME extension, not in RFC 8555 core |
 | Parallel domain processing | Incompatible with shared `current_nonce` in `AgentState`; sequential processing is a permanent invariant |
-| Batch revocation | No RFC 8555 standard for it |
+| Batch revocation as a protocol feature | No RFC 8555 standard for it. Multi-domain and scheduled revocation are client-side loops of single `revokeCert` calls (see DESIGN_PRINCIPLES.md §11); ARI (RFC 9773) carries no revocation semantics |
 | Root + subdomain in a single SAN cert via HTTP-01 | HTTP-01 requires a separate challenge per name; use DNS-01 or issue separate certs |
 | Certificate issuance via OV/EV profiles | Only DV (domain-validated) certificate workflows are implemented |
 
