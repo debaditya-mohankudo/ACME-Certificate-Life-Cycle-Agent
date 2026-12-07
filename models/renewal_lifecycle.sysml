@@ -10,6 +10,11 @@ package RenewalLifecycle {
          * without guessing. errorHandler reuses nextDomain/allDone for a skip,
          * modelled as skipToNextDomain and skipAllDone.
          *
+         * renewalInfoFetcher (task:27343d3c) is the RFC 9773 ARI step: an
+         * advisory, advance-only input that never raises and has no failure
+         * edge. Any ARI failure leaves the scanner's records untouched, so
+         * the planner sees exactly what the threshold rule sees.
+         *
          * Read the shape rather than the node list: this is a LOOP over
          * domains with a single funnel out. pickNextDomain is re-entered from
          * two places — a successful store and a skipped domain with more
@@ -54,6 +59,7 @@ package RenewalLifecycle {
         entry;
 
         state certificateScanner;
+        state renewalInfoFetcher;
         state renewalPlanner;
         state acmeAccountSetup;
         state pickNextDomain;
@@ -68,8 +74,12 @@ package RenewalLifecycle {
         state retryScheduler;
         state summaryReporter;
 
-        transition startToScanner
+        transition scannerToRenewalInfo
             first certificateScanner
+            then renewalInfoFetcher;
+
+        transition renewalInfoToPlanner
+            first renewalInfoFetcher
             then renewalPlanner;
 
         transition renewalsNeeded
