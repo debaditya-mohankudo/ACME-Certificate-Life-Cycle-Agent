@@ -50,12 +50,19 @@ class OrderInitializerNode:
         if not nonce:
             nonce = client.get_nonce(directory)
 
+        # RFC 9773 §5: name the certificate being replaced, only when there is one.
+        replaces = next(
+            (r.get("ari_cert_id") for r in state.get("cert_records", []) if r["domain"] == domain),
+            None,
+        )
+
         order_body, order_url, nonce = client.create_order(
             domains=[domain],
             account_key=account_key,
             account_url=account_url,
             nonce=nonce,
             directory=directory,
+            replaces=replaces,
         )
 
         auth_urls: list[str] = order_body.get("authorizations", [])

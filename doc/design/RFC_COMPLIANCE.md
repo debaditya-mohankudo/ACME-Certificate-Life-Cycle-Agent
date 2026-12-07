@@ -22,6 +22,7 @@ This document maps every implemented protocol operation to its RFC section, list
 | **RFC 8555** | Automatic Certificate Management Environment (ACME) | Core protocol; §7.3.4 (External Account Binding) drives DigiCert, ZeroSSL, Sectigo account creation |
 | **RFC 7638** | JSON Web Key (JWK) Thumbprint | HTTP-01 and DNS-01 key-authorization computation |
 | **RFC 5280** | X.509 PKI Certificate and CRL Profile | Revocation reason codes |
+| **RFC 9773** | ACME Renewal Information (ARI) | CA-suggested renewal window; advisory, advance-only input to renewal selection |
 
 ---
 
@@ -81,6 +82,21 @@ Account private key is **never** stored in `AgentState`. It lives on disk only (
 | Revoke certificate | `POST /revokeCert` | §7.6 | ✅ Implemented |
 
 Reason codes follow RFC 5280 §5.3.1 (0–10). The `reason` field is omitted from the payload when the code is 0 (unspecified), per §7.6 which makes it optional.
+
+---
+
+## RFC 9773 — ACME Renewal Information (ARI)
+
+| Operation | Endpoint | §Section | Status |
+|-----------|----------|---------|--------|
+| Certificate ID from the PEM (base64url AKI keyIdentifier `.` base64url serial DER content) | offline, `acme/ari.py` | §4.1 | ✅ Implemented |
+| Fetch renewal info | `GET {directory.renewalInfo}/{certID}` (unauthenticated, one attempt) | §4.2 | ✅ Implemented |
+| Pick a renewal instant in `suggestedWindow` | deterministic, see below | §4.2 | ⚠️ Deliberate deviation |
+| `replaces` on new-order | `POST /newOrder` payload, only when a cert exists | §5 | ✅ Implemented |
+
+**Deviation (argued in [DESIGN_PRINCIPLES.md §14](DESIGN_PRINCIPLES.md)):** the RFC has the client pick a *random* instant in the window. This agent uses `start + SHA-256(certID) mod (window seconds + 1)`: stable per certificate, spread across a fleet, no RNG.
+
+ARI is advance-only. It can add a domain to the renewal set; a window later than `RENEWAL_THRESHOLD_DAYS` never defers a renewal. A CA without `renewalInfo`, a 404, a transport error or a malformed body all fall back to the threshold rule. `replaces` is sent for any certificate whose ID is computable, and omitted on first issuance.
 
 ---
 

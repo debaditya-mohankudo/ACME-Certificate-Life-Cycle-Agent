@@ -20,7 +20,12 @@ class SummaryReporterNode:
         managed = state.get("managed_domains", [])
         error_log = state.get("error_log", [])
 
-        summary = _summary_reporter_deterministic(completed, failed, managed, error_log)
+        ari_selected = [
+            r["domain"] for r in state.get("cert_records", []) if r.get("ari_selected")
+        ]
+        summary = _summary_reporter_deterministic(
+            completed, failed, managed, error_log, ari_selected
+        )
 
         logger.info("\n=== Certificate Renewal Summary ===\n%s\n===================================", summary)
         print(summary)
@@ -48,7 +53,7 @@ class RevocationReporterNode:
         return {"messages": []}
 
 
-def _summary_reporter_deterministic(completed, failed, managed_domains, error_log):
+def _summary_reporter_deterministic(completed, failed, managed_domains, error_log, ari_selected=()):
     renewed_and_failed = set(completed) | set(failed)
     skipped = [d for d in managed_domains if d not in renewed_and_failed]
 
@@ -66,6 +71,7 @@ def _summary_reporter_deterministic(completed, failed, managed_domains, error_lo
         + f"Renewed:   {len(completed)}: {', '.join(completed) or '(none)'}\n"
         + f"Failed:    {len(failed)}: {', '.join(failed) or '(none)'}\n"
         + f"Skipped:   {len(skipped)}: {', '.join(skipped) or '(none)'}\n"
+        + (f"ARI-selected: {len(ari_selected)}: {', '.join(ari_selected)}\n" if ari_selected else "")
         + f"Errors:    {len(error_log)}\n"
         + f"Status:    {status}\n"
         + "═" * 50

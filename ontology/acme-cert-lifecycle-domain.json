@@ -59,13 +59,18 @@
     },
     "RenewalPlannerNode": {
       "bounded_context": "Certificate Lifecycle Management",
-      "definition": "Decides pending_renewals' order from the scanned CertRecords, either via an LLM (advisory prioritisation only, validated against managed_domains afterward) or a deterministic fallback (no-cert domains first, then soonest-to-expire) when LLM_DISABLED is set. The deterministic path is what actually gates a real renewal decision; the LLM path can only reorder or drop within it, never invent a domain to act on.",
+      "definition": "Decides pending_renewals' order from the scanned CertRecords, either via an LLM (advisory prioritisation only, validated against managed_domains afterward) or a deterministic fallback (no-cert domains first, then soonest-to-expire) when LLM_DISABLED is set. The deterministic path is what actually gates a real renewal decision; the LLM path can only reorder or drop within it, never invent a domain to act on, and cannot drop a domain the CA's ARI window has selected.",
       "evidence": "agent/nodes/planner.py:RenewalPlannerNode"
     },
     "ErrorHandlerNode": {
       "bounded_context": "Agent Orchestration",
       "definition": "Classifies an ACME error as fatal (forces abort regardless of retry budget) or retryable (exponential backoff, capped, until max_retries exhausted), writing the decision into AgentState.error_action for ErrorActionRouter to read verbatim -- never re-derived from error_analysis prose.",
       "evidence": "agent/nodes/error_handler.py:ErrorHandlerNode"
+    },
+    "RenewalInfoFetcherNode": {
+      "bounded_context": "Certificate Lifecycle Management",
+      "definition": "The RFC 9773 ACME Renewal Information step, between the scanner and the planner. Computes each certificate's ARI ID offline from the PEM, asks the CA for its suggested renewal window (one bounded GET, no retries) unless the threshold rule already selects the domain, and records the result in CertRecord ari_* fields. Advisory and advance-only: it can add a domain to the renewal set, never remove or defer one, and never raises. The selection point inside the window is a SHA-256 of the certificate ID, deliberately not the RFC's random pick, so the same inputs give the same decision.",
+      "evidence": "agent/nodes/ari.py:RenewalInfoFetcherNode"
     },
     "RetrySchedulerNode": {
       "bounded_context": "Agent Orchestration",

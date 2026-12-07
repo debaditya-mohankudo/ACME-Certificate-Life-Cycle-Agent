@@ -78,6 +78,9 @@ class RenewalPlannerNode:
         plan = _parse_and_validate(raw, managed_domains)
 
         pending: list[str] = plan.get("urgent", []) + plan.get("routine", [])
+        # ARI selection is deterministic code, not LLM judgment: the LLM may
+        # not drop a domain the CA asked to have renewed early.
+        pending += [d for d in _ari_selected(cert_records, managed_domains) if d not in pending]
 
         return {
             "renewal_plan": raw,
@@ -95,6 +98,11 @@ class RenewalPlannerNode:
         threshold = state["renewal_threshold_days"]
 
         pending_renewals = _renewal_planner_deterministic(cert_records, managed_domains, threshold)
+        ari_selected = _ari_selected(cert_records, managed_domains)
+        # ARI only adds: domains the threshold rule already selected stay as they are.
+        ari_only = [d for d in ari_selected if d not in pending_renewals]
+        threshold_selected = list(pending_renewals)
+        pending_renewals = threshold_selected + ari_only
 
         renewed_count = len(pending_renewals)
         skipped_count = len(managed_domains) - renewed_count
@@ -104,7 +112,9 @@ class RenewalPlannerNode:
             f"- Threshold: {threshold} days\n"
             f"- Renewing: {renewed_count} domains\n"
             f"- Skipping: {skipped_count} domains\n"
-            f"- Order: no-cert domains first, then by expiry date"
+            f"- Selected by threshold: {', '.join(threshold_selected) or '(none)'}\n"
+            f"- Selected by ARI (RFC 9773): {', '.join(ari_only) or '(none)'}\n"
+            f"- Order: no-cert domains first, then by expiry date, then ARI-selected"
         )
 
         logger.info("Renewal planner: %s", plan_summary)
@@ -154,6 +164,16 @@ def _renewal_planner_deterministic(cert_records, managed_domains, threshold_days
 
     # Return order: no_cert_domains first, then expiring_soon
     return no_cert + expiring_soon_domains
+
+
+def _ari_selected(cert_records, managed_domains) -> list[str]:
+    """Domains whose CA-suggested renewal point has passed, in record order,
+    restricted to managed_domains."""
+    return [
+        rec["domain"]
+        for rec in cert_records
+        if rec.get("ari_selected") and rec["domain"] in managed_domains
+    ]
 
 
 def _strip_markdown_fences(raw: str) -> str:

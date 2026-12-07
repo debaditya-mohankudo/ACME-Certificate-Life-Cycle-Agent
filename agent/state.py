@@ -15,7 +15,7 @@ from __future__ import annotations
 from typing import Annotated, Dict, List, Optional
 
 from langgraph.graph.message import add_messages
-from typing_extensions import TypedDict
+from typing_extensions import NotRequired, TypedDict
 
 try:
     from langchain_core.messages import BaseMessage as _BaseMessage
@@ -31,6 +31,11 @@ class CertRecord(TypedDict):
     days_until_expiry: Optional[int]     # Computed at scan time
     needs_renewal: bool                  # True when < renewal_threshold_days remain
     detected_ca_provider: Optional[str]  # CA that issued the existing cert (advisory)
+    # ── ARI (RFC 9773), written only by renewal_info_fetcher; absent = no ARI signal ──
+    ari_cert_id: NotRequired[Optional[str]]       # RFC 9773 §4.1 ID, computed offline from cert.pem
+    ari_window_start: NotRequired[Optional[str]]  # CA's suggestedWindow start, ISO-8601 UTC
+    ari_window_end: NotRequired[Optional[str]]    # CA's suggestedWindow end, ISO-8601 UTC
+    ari_selected: NotRequired[bool]               # True when now >= the deterministic point in the window
 
 
 class AcmeOrder(TypedDict):

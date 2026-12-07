@@ -101,6 +101,37 @@
         "node-registry-class-instantiation-factory"
       ]
     },
+    "ari-advisory-advance-only": {
+      "confidence": 0.8,
+      "contracts": [
+        "renewal_info_fetcher never raises: a missing directory renewalInfo key, 404, transport error or malformed body leaves the CertRecord exactly as the threshold rule sees it",
+        "order_initializer sends `replaces` only when the domain's CertRecord has an ari_cert_id; first issuance sends none",
+        "Certs already selected by the threshold rule are not sent to the CA"
+      ],
+      "created_at": "2026-12-07T08:53:50.180282+00:00",
+      "description": "RFC 9773 ACME Renewal Information is an advisory, advance-only input to renewal selection. The renewal_info_fetcher node sits between certificate_scanner and renewal_planner, records the CA's suggested window in CertRecord ari_* fields, and the planner selects a domain on threshold OR ari_selected. The selection point is deterministic (SHA-256 of the certificate ID inside the window, no RNG) and the clock is injected.",
+      "evidence": [
+        "acme/ari.py",
+        "agent/nodes/ari.py",
+        "agent/nodes/planner.py",
+        "agent/nodes/order.py",
+        "acme/client.py"
+      ],
+      "invariants": [
+        "ARI never removes a domain from pending_renewals and never defers a threshold selection",
+        "ARI-selected domains outside managed_domains are ignored by the planner",
+        "The same window, cert ID and clock always yield the same selection decision",
+        "CLI expiry listing and domain status make no ARI network call"
+      ],
+      "last_validated": "2026-12-07T08:53:50.180320+00:00",
+      "module": "agent/nodes/ari.py",
+      "name": "ari-advisory-advance-only",
+      "related": [
+        "planner-llm-vs-deterministic-dispatch",
+        "agent-state-typed-schema",
+        "renewal-graph-single-acme-topology"
+      ]
+    },
     "atomic-write-tmp-fsync-rename": {
       "confidence": 0.9,
       "contracts": [
@@ -1051,6 +1082,6 @@
     "extracted_at": "2026-07-04T03:55:16.785719+00:00",
     "last_reviewed": "2026-07-14T23:01:26.831965+00:00",
     "note": "validated at 537226e0c7be97d19517385e35523d0b6158c5c4; deep-corrected evidence for config.py/main.py/scanner.py/storage.py-derived concepts (drifted line ranges from AcmeConfig/SpiffeConfig split + CLI additions), fast-path bumped last_validated for concepts whose module had zero commits since prior extraction commit 4d79b09a1a0699e9807113c883511f6001034b73",
-    "updated_at": "2026-12-07T08:16:10.090708+00:00"
+    "updated_at": "2026-12-07T08:53:50.180418+00:00"
   }
 }

@@ -237,6 +237,20 @@ LangGraph requires names at registration time: `add_node("name", callable)`. The
 
 ---
 
+## 14. ARI is Advisory, Advance-Only and Deterministic
+
+The `renewal_info_fetcher` node (RFC 9773) asks the CA for a suggested renewal window and records it in `CertRecord` (`ari_*` fields). The planner selects a domain when the threshold rule **or** the ARI selection point says so.
+
+- **Advance-only:** ARI can add a domain, never remove one or defer a threshold selection. The CA's opinion can make us renew sooner (mass revocation, compromised intermediate); it cannot make us wait.
+- **Fails toward doing nothing:** the node never raises; one bounded GET per certificate, no retries. Any failure leaves the record exactly as the threshold rule sees it.
+- **Deterministic (deviation from RFC 9773 §4.2):** the RFC picks a random instant in the window to spread load. Here the instant is `start + SHA-256(certID) mod (window seconds + 1)`, and the clock is injected. Same inputs, same decision, reproducible in tests and incident review. Fleet spreading is kept because the offset differs per certificate.
+- **Named network step (§10):** the GET is a graph node, and the CLI status commands stay offline.
+- **Known unknowns:** the cert ID is checked against the RFC vector only; a wrong ID for an unusual real certificate yields a 404 and silently no ARI. `replaces` that a CA rejects fails the order through the normal retry path.
+
+→ See: [acme/ari.py](../../acme/ari.py), [agent/nodes/ari.py](../../agent/nodes/ari.py), [RFC_COMPLIANCE.md](RFC_COMPLIANCE.md)
+
+---
+
 ## 11. Revocation as a Separate Subgraph
 
 Certificate revocation uses a dedicated LangGraph state machine (`agent/revocation_graph.py`) rather than being integrated into the renewal graph. The revocation subgraph is simpler: account setup → loop through domains → revoke each → reporter.
@@ -266,6 +280,7 @@ Certificate revocation uses a dedicated LangGraph state machine (`agent/revocati
 | Network calls named | All side effects in graph | `agent/graph.py` |
 | CA detection gated | Advisory only; skipped for named providers | `acme/ca_detection.py` |
 | Node architecture | Callable classes with Protocol | `agent/nodes/base.py` |
+| ARI advisory | Advance-only, deterministic point, never raises | `agent/nodes/ari.py` |
 
 ---
 

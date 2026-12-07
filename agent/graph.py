@@ -4,6 +4,7 @@ LangGraph StateGraph builder for the certificate lifecycle agent.
 Topology:
   START
     → certificate_scanner
+    → renewal_info_fetcher      (RFC 9773 ARI, advisory; never raises)
     → renewal_planner (LLM)
     → [conditional: no_renewals → summary_reporter → END]
     → acme_account_setup
@@ -78,6 +79,7 @@ def _build_acme_graph(builder: StateGraph) -> None:
     """Wire the ACME issuance node set and edge chain into `builder`."""
     acme_nodes = [
         "certificate_scanner",
+        "renewal_info_fetcher",
         "renewal_planner",
         "acme_account_setup",
         "pick_next_domain",
@@ -101,7 +103,8 @@ def _build_acme_graph(builder: StateGraph) -> None:
         builder.add_node(node_name, node)
 
     builder.add_edge(START, "certificate_scanner")
-    builder.add_edge("certificate_scanner", "renewal_planner")
+    builder.add_edge("certificate_scanner", "renewal_info_fetcher")
+    builder.add_edge("renewal_info_fetcher", "renewal_planner")
 
     # After planner: route on whether renewals are needed
     builder.add_conditional_edges(

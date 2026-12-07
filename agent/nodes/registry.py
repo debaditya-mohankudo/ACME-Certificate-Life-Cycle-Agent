@@ -7,6 +7,7 @@ The factory function instantiates classes.
 from __future__ import annotations
 
 from agent.nodes.account import AcmeAccountSetupNode
+from agent.nodes.ari import RenewalInfoFetcherNode
 from agent.nodes.challenge import ChallengeSetupNode, ChallengeVerifierNode
 from agent.nodes.csr import CsrGeneratorNode
 from agent.nodes.error_handler import ErrorHandlerNode
@@ -26,6 +27,7 @@ from agent.nodes.storage import StorageManagerNode
 NODE_REGISTRY = {
     # Renewal graph nodes
     "certificate_scanner": CertificateScannerNode,
+    "renewal_info_fetcher": RenewalInfoFetcherNode,
     "renewal_planner": RenewalPlannerNode,
     "acme_account_setup": AcmeAccountSetupNode,
     "pick_next_domain": PickNextDomainNode,

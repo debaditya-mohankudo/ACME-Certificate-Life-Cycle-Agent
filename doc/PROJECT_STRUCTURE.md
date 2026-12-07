@@ -35,7 +35,8 @@ acme-agent/
 │   ├── jws.py                   # JWK / JWS / EAB signing (josepy)
 │   ├── http_challenge.py        # Standalone HTTP-01 server + webroot writer
 │   ├── dns_challenge.py         # DNS-01 TXT value computation + provider adapters (Cloudflare, Route53, Google)
-│   └── ca_detection.py          # X.509 issuer inspection → CA provider string; returns None if unrecognised
+│   ├── ca_detection.py          # X.509 issuer inspection → CA provider string; returns None if unrecognised
+│   └── ari.py                   # RFC 9773 ARI: offline certificate ID, window parsing, deterministic selection point
 │
 ├── storage/
 │   └── filesystem.py            # PEM read/write, expiry parsing, metadata
@@ -46,6 +47,7 @@ acme-agent/
 │   ├── prompts.py               # LLM prompts for planner, error handler, reporter
 │   └── nodes/
 │       ├── scanner.py           # certificate_scanner
+│       ├── ari.py               # renewal_info_fetcher (RFC 9773 ARI)
 │       ├── planner.py           # renewal_planner (LLM)
 │       ├── account.py           # acme_account_setup
 │       ├── order.py             # order_initializer

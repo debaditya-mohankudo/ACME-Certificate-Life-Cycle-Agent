@@ -190,15 +190,37 @@ class AcmeClient:
         account_url: str,
         nonce: str,
         directory: dict,
+        replaces: Optional[str] = None,
     ) -> tuple[dict, str, str]:
         """
         POST /newOrder — create a certificate order for one or more domains.
         Returns (order_body, order_url, new_nonce).
+
+        `replaces` is the RFC 9773 §5 certificate ID of the certificate this
+        order renews; the key is omitted from the payload when it is None.
         """
         new_order_url = directory["newOrder"]
-        payload = {"identifiers": [{"type": "dns", "value": d} for d in domains]}
+        payload: dict[str, Any] = {"identifiers": [{"type": "dns", "value": d} for d in domains]}
+        if replaces:
+            payload["replaces"] = replaces
         resp = self._post_signed(payload, account_key, nonce, new_order_url, account_url, directory=directory)
         return resp.json(), resp.headers.get("Location", ""), resp.headers.get("Replay-Nonce", "")
+
+    def get_renewal_info(self, cert_id: str, directory: dict) -> dict:
+        """
+        GET {directory.renewalInfo}/{cert_id} — RFC 9773 §4.2.
+
+        Unauthenticated, single attempt, bounded by self.timeout: ARI is
+        advisory, so there is no retry and no backoff — the caller falls back
+        to the threshold rule on any failure. Raises KeyError when the CA does
+        not advertise renewalInfo, requests exceptions on transport or HTTP
+        error, and ValueError on a non-JSON body.
+        """
+        base = directory["renewalInfo"]
+        url = base if base.endswith("/") else base + "/"
+        resp = self._session.get(url + cert_id, timeout=self.timeout)
+        resp.raise_for_status()
+        return resp.json()
 
     def get_order(
         self,
