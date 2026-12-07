@@ -21,7 +21,7 @@ The feature provides:
 - Best-effort domain looping (failures logged, loop continues), with bounded
   retry for transient failures on the current domain before it's logged
   as failed
-- LLM-generated summary reports
+- Plain-text summary report
 - Full checkpoint/resume support
 
 ---
@@ -107,7 +107,6 @@ local cert file), falls back to the original best-effort behavior: log to
 | Error handling | Retry with backoff (all non-fatal errors) | Retry with backoff (transient errors only), then log and continue |
 | Trigger | Scheduled daily | On-demand via CLI |
 | Scope | All managed domains | User-specified list |
-| LLM role | Planner + Reporter | Reporter only |
 | State fields | renewal_* | revocation_* |
 | Network calls | 8+ per domain | 2 per domain (account + revoke) |
 
@@ -162,7 +161,7 @@ Routing function: returns `"next_domain"` if targets remain, else `"all_done"`.
 
 #### `revocation_reporter()` — agent/nodes/reporter.py
 
-LLM node that generates a human-readable revocation summary.
+Deterministic node that formats a human-readable revocation summary.
 
 **Inputs:**
 - `revoked_domains` — list of successfully revoked
@@ -171,7 +170,7 @@ LLM node that generates a human-readable revocation summary.
 - `error_log` — list of error messages
 
 **Output:**
-- LLM-generated 2–4 sentence summary (or fallback if LLM fails)
+- Plain-text summary
 - Printed to stdout with banner
 
 ### New Graph
@@ -307,14 +306,13 @@ this):**
 - Continuing lets other domains succeed
 - Clear error message in error_log for operator visibility
 
-### 6. LLM Advisory, Not Control
+### 6. Reason Code Comes From the Operator
 
-**Decision:** Revocation reason code comes from CLI, not LLM.
+**Decision:** Revocation reason code comes from the CLI.
 
 **Rationale:**
-- Reason code is operational policy, not advisory
+- Reason code is operational policy
 - User controls which domains and why (via CLI flags)
-- LLM only generates observability (summary report)
 
 ---
 
@@ -331,7 +329,7 @@ All pass without Pebble ACME server:
 | `test_cert_revoker_success` | Successful revocation |
 | `test_cert_revoker_missing_cert` | Graceful handling of missing cert file |
 | `test_cert_revoker_acme_error` | ACME error handling |
-| `test_revocation_reporter_*` | LLM summary generation + LLM failure fallback |
+| `test_revocation_reporter_*` | Summary generation |
 | `test_revocation_graph_topology` | Graph compiles without error |
 | `test_revocation_graph_single_domain_flow` | End-to-end single domain |
 | `test_revocation_graph_multi_domain_flow` | End-to-end multi-domain |
@@ -387,7 +385,6 @@ All CLAUDE.md hard invariants are satisfied:
 |-----------|-----------|-----|
 | One POST → one nonce | ✅ | `revocation_loop_router` clears nonce; `cert_revoker` fetches fresh |
 | Account key never in state | ✅ | Loaded from disk by `cert_revoker`, never returned |
-| LLM output validated | ✅ | `revocation_reporter` receives safe, controlled inputs |
 | No concurrent ACME ops | ✅ | Sequential domain loop, one at a time |
 | Retry logic isolated | ✅ | Bounded retry for transient errors only, reusing the generic `retry_scheduler` node; policy/protocol failures stay best-effort |
 | Certificate writes atomic | ✅ | N/A (revocation doesn't write certs) |

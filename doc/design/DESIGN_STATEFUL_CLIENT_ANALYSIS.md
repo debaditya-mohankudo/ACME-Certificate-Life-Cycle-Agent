@@ -439,7 +439,7 @@ This is a first-class design goal, not an afterthought. It matters for:
 
 The certificate scanner (`certificate_scanner` node) reads existing certs from disk and computes days until expiry. On a re-run:
 
-- If the cert was **successfully renewed on the first run**, it has a fresh expiry far in the future → `needs_renewal=False` → planner assigns it to `skip` → it never reaches the ACME pipeline
+- If the cert was **successfully renewed on the first run**, it has a fresh expiry far in the future → `needs_renewal=False` → planner leaves it out → it never reaches the ACME pipeline
 - If the first run **never completed renewal**, the cert is still near-expiry → `needs_renewal=True` → renewal proceeds normally
 
 **Result:** Running twice is a no-op for domains already renewed. No duplicate orders, no wasted API calls.
@@ -511,7 +511,7 @@ The only operation that is **not** replay-safe is the nonce: every signed ACME r
 | Node | Idempotent? | Notes |
 |------|-------------|-------|
 | `certificate_scanner` | ✅ Yes | Read-only; re-reads disk certs |
-| `renewal_planner` | ✅ Yes | LLM call; same input → same plan (with validation guard) |
+| `renewal_planner` | ✅ Yes | Deterministic; same input → same plan |
 | `acme_account_setup` | ✅ Yes | ACME `newAccount` returns existing account on replay |
 | `order_initializer` | ✅ Yes | Creates new order or returns existing; both valid |
 | `challenge_setup` | ✅ Yes | Writing challenge token file is idempotent (atomic overwrite) |
@@ -522,7 +522,7 @@ The only operation that is **not** replay-safe is the nonce: every signed ACME r
 | `storage_manager` | ✅ Yes | Atomic writes; re-running overwrites cleanly without corruption |
 | `error_handler` | ✅ Yes | Pure state transformation; no side effects |
 | `retry_scheduler` | ✅ Yes | Waits for scheduled retry time; safe to repeat |
-| `summary_reporter` | ✅ Yes | LLM call; no side effects |
+| `summary_reporter` | ✅ Yes | No side effects |
 
 **csr_generator note:** Generating a new domain private key on replay is intentional. A fresh key is cryptographically safer than reusing a key from a previous failed run. The key is staged in `certs/.staging/<domain>/`, not the live directory, so a replay or failure before storage leaves the live key and certificate untouched; storage_manager publishes key and certificate together with one symlink swap (task:fc923093).
 

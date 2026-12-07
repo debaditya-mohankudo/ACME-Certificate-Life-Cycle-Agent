@@ -1,7 +1,7 @@
 # ── Stage 0: runtime-deps ─────────────────────────────────────────────────────
 # Runtime dependencies only (no dev group, no extras unless asked for).
-# Optional extras (LLM provider, DNS provider) are opt-in at build time:
-#   docker build --build-arg UV_EXTRAS="--extra llm-anthropic --extra dns-cloudflare" ...
+# Optional extras (DNS provider) are opt-in at build time:
+#   docker build --build-arg UV_EXTRAS="--extra dns-cloudflare" ...
 FROM python:3.12-slim AS runtime-deps
 
 COPY --from=ghcr.io/astral-sh/uv:0.8.22 /uv /bin/uv
@@ -32,10 +32,6 @@ FROM base AS test-runner
 
 COPY . .
 
-# Provide a dummy key so the settings singleton initialises without error;
-# unit tests mock all LLM calls and never actually reach the API.
-ENV ANTHROPIC_API_KEY=dummy-build-key
-
 RUN uv run pytest tests/test_unit_acme.py -v
 
 
@@ -53,14 +49,13 @@ ENV PATH="/app/.venv/bin:$PATH"
 # Copy only application source from the tested stage (tests excluded).
 COPY --from=test-runner /app/agent   ./agent
 COPY --from=test-runner /app/acme    ./acme
-COPY --from=test-runner /app/llm     ./llm
 COPY --from=test-runner /app/storage ./storage
 COPY --from=test-runner /app/config.py /app/logger.py /app/main.py ./
 
 # Import smoke test: the build fails if any runtime module is missing from the
 # COPY list above (this is what would have caught logger.py).
-RUN ANTHROPIC_API_KEY=dummy-build-key python -c "import main" \
-    && ANTHROPIC_API_KEY=dummy-build-key python main.py --help >/dev/null
+RUN python -c "import main" \
+    && python main.py --help >/dev/null
 
 # Redirect persistent data to /data/ — mount a named volume here so certs and
 # the ACME account key survive container restarts.

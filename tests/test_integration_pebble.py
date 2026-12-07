@@ -77,7 +77,7 @@ def test_full_renewal_flow(pebble_settings):
 
 
 @requires_pebble
-def test_second_run_reuses_account(pebble_settings, mock_llm_nodes, tmp_path):
+def test_second_run_reuses_account(pebble_settings, tmp_path):
     """
     On a second run with the same account key, the agent looks up the existing
     account instead of creating a new one.
@@ -127,13 +127,9 @@ def test_second_run_reuses_account(pebble_settings, mock_llm_nodes, tmp_path):
 def test_no_renewal_needed(pebble_settings):
     """
     When renewal_threshold_days is very low (0) and a fresh cert was just
-    issued, the planner should put the domain in 'skip' and the agent exits
+    issued, the planner should leave the domain out and the agent exits
     via the no_renewals path.
     """
-    from unittest.mock import MagicMock, patch
-    from langchain_core.messages import AIMessage
-    import json
-
     # First: issue a cert so cert.pem exists and is fresh
     from agent.graph import build_graph, initial_state
 

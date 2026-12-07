@@ -117,15 +117,13 @@ package Requirements {
     satisfy requirement SequentialDomainProcessingRequirement by system.renewalWorkflow;
 
     requirement def DomainScopeIntegrityRequirement {
-        doc /* Source: agent/nodes/planner.py. Every managed domain lands in
-             * exactly one of urgent, routine, or skip, and nothing outside the
-             * managed set can enter the renewal queue — including from an
-             * inferred classification, whose output is validated against the
-             * managed set before use.
+        doc /* Source: agent/nodes/planner.py. The renewal queue is computed
+             * by deterministic rule from the managed set, the stored
+             * certificates and ARI, so nothing outside the managed set can
+             * enter it and no inferred classification can add, drop or
+             * reorder a domain.
              *
-             * This is the concrete form of "automated judgment is advisory":
-             * a suggestion may reorder or defer work, never widen its
-             * scope. */
+             * This is the concrete form of "automated judgment is advisory". */
     }
     satisfy requirement DomainScopeIntegrityRequirement by system.renewalWorkflow;
 

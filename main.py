@@ -20,7 +20,7 @@ The --generate-test-cert option generates a self-signed certificate (does not co
 Exit codes for --once and --revoke-cert (what cron, systemd timers and Kubernetes Jobs alert on):
   0  every due certificate renewed, or nothing was due
   1  the run could not start or crashed: invalid configuration, a bad
-     command-line flag, no managed domains, a missing LLM key, or an
+     command-line flag, no managed domains, a or an
      unhandled exception
   2  the run finished but one or more domains failed to renew
      (failed_renewals is non-empty)
@@ -99,16 +99,6 @@ def run_once(
     if not effective_domains:
         log.error("No managed domains configured. Set MANAGED_DOMAINS in .env or pass --domains.")
         sys.exit(EXIT_STARTUP_ERROR)
-
-    if not effective_settings.LLM_DISABLED:
-        _required_keys = {"anthropic": effective_settings.ANTHROPIC_API_KEY, "openai": effective_settings.OPENAI_API_KEY}
-        if effective_settings.LLM_PROVIDER in _required_keys and not _required_keys[effective_settings.LLM_PROVIDER]:
-            log.error(
-                "%s_API_KEY is not set for LLM_PROVIDER=%r. Add it to .env.",
-                effective_settings.LLM_PROVIDER.upper(),
-                effective_settings.LLM_PROVIDER,
-            )
-            sys.exit(EXIT_STARTUP_ERROR)
 
     log.info("Starting certificate lifecycle agent for %d domain(s): %s",
              len(effective_domains), ", ".join(effective_domains))

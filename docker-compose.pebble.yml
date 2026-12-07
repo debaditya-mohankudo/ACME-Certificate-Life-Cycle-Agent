@@ -28,7 +28,6 @@ services:
       WEBROOT_PATH: /tmp/pebble-webroot
       CERT_STORE_PATH: /tmp/pebble-certs
       ACCOUNT_KEY_PATH: /tmp/pebble-account.key
-      ANTHROPIC_API_KEY: dummy-key-for-testing
       MAX_RETRIES: "2"
     depends_on:
       - pebble

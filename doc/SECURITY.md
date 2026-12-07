@@ -9,11 +9,10 @@ where in the code it lives, and what threat it addresses.
 - "How are private keys protected?"
 - "What are the security controls?"
 - "Is checkpoint/trace data safe?"
-- "How does LLM output validation work?"
 
 ## Canonicality
 
-- **Canonical for**: Security design, key isolation, atomic writes, LLM validation, audit trails, container hardening
+- **Canonical for**: Security design, key isolation, atomic writes, renewal scope, audit trails, container hardening
 - **Not canonical for**: RFC compliance details (→ [RFC_COMPLIANCE.md](design/RFC_COMPLIANCE.md)), test coverage (→ [CI_TEST_COVERAGE.md](history/CI_TEST_COVERAGE.md)), configuration (→ [CONFIGURATION.md](CONFIGURATION.md))
 
 ## See also
@@ -36,7 +35,7 @@ async, concurrency, parallel, checkpoint, nonce, stateful, planner, LLM, CI, MCP
 3. [TLS Enforcement for ACME API Calls](#3-tls-enforcement-for-acme-api-calls)
 4. [ACME Protocol Integrity](#4-acme-protocol-integrity)
 5. [HTTP-01 Challenge Server](#5-http-01-challenge-server)
-6. [LLM Output Validation](#6-llm-output-validation)
+6. [Renewal Scope](#6-renewal-scope)
 7. [API Key and Credential Handling](#7-api-key-and-credential-handling)
 8. [File Permissions](#8-file-permissions)
 9. [Docker and Container Security](#9-docker-and-container-security)
@@ -160,8 +159,8 @@ during a renewal run.
 
 ## 2. LangSmith / Trace Leakage Prevention
 
-When `LANGCHAIN_TRACING_V2=true`, every `AgentState` snapshot and every LLM
-message is uploaded to LangSmith. The following items are explicitly kept out of
+When `LANGCHAIN_TRACING_V2=true`, every `AgentState` snapshot is uploaded to
+LangSmith. The following items are explicitly kept out of
 state to prevent them appearing in traces:
 
 | Sensitive item | How it is kept out |
@@ -169,12 +168,6 @@ state to prevent them appearing in traces:
 | ACME account private key | Only `account_key_path` (a string path) is in state |
 | Domain private keys | Generated in-node local scope; only the hex-encoded CSR enters state |
 | EAB HMAC key | Read from `config.settings` inside the node; never added to state |
-| LLM API keys | Read from `config.settings`; never added to state |
-
-The `messages` field in state does travel to LangSmith — it contains LLM prompts
-and responses. These are carefully reviewed to ensure no private key material or
-credential is ever included in a prompt template
-([agent/prompts.py](../agent/prompts.py)).
 
 ---
 
@@ -213,9 +206,6 @@ The key defaults:
 **Threat addressed:** Man-in-the-middle attacks on ACME API traffic. A compromised
 CA response could cause the agent to install a certificate signed by an untrusted
 authority. TLS verification ensures the agent only trusts the legitimate CA.
-
-The LLM provider calls (Anthropic, OpenAI) are made by the vendor SDK, which also
-enforces TLS by default.
 
 ---
 
@@ -317,36 +307,15 @@ a shell or used in string interpolation that could enable traversal.
 
 ---
 
-## 6. LLM Output Validation
+## 6. Renewal Scope
 
-The planner node receives structured JSON from the LLM. Because LLMs can hallucinate
-domain names, every item in the planner's output is validated against the
-authoritative `managed_domains` list before the agent acts on it
-([agent/nodes/planner.py](../agent/nodes/planner.py)):
+The renewal queue is built by deterministic code from `MANAGED_DOMAINS`, the
+stored certificates and ARI
+([agent/nodes/planner.py](../agent/nodes/planner.py)). No model output takes
+part, and ARI can only add a managed domain, never remove one.
 
-```python
-for key in ("urgent", "routine", "skip"):
-    original = plan.get(key, [])
-    validated = [d for d in original if d in managed_domains]
-    if len(validated) != len(original):
-        removed = set(original) - set(validated)
-        logger.warning("Planner hallucinated domains — removing: %s", removed)
-    plan[key] = validated
-```
-
-Additional guarantees:
-
-- **All domains accounted for:** Any managed domain not placed in a bucket is
-  automatically added to `routine` with a warning — the LLM cannot silently skip
-  a domain.
-- **JSON parse failure is safe:** If the LLM returns malformed JSON, the fallback
-  is to renew all managed domains (fail-safe, not fail-open).
-- **Scope is closed:** The agent cannot be tricked into operating on domains outside
-  `MANAGED_DOMAINS`, regardless of what the LLM returns.
-
-**Threat addressed:** Prompt injection or LLM hallucination causing the agent to
-request certificates for domains it doesn't own, or to skip renewal of domains it
-should renew.
+**Threat addressed:** requesting certificates for domains outside
+`MANAGED_DOMAINS`, or skipping a domain that is due.
 
 ---
 
@@ -360,27 +329,13 @@ committed** (`.env` is in `.gitignore` and `.dockerignore`).
 
 ### Startup validation
 
-[main.py](../main.py) validates required credentials before any graph node runs:
-
-```python
-_required_keys = {"anthropic": settings.ANTHROPIC_API_KEY,
-                  "openai":    settings.OPENAI_API_KEY}
-if settings.LLM_PROVIDER in _required_keys and not _required_keys[settings.LLM_PROVIDER]:
-    log.error("%s_API_KEY is not set ...", ...)
-    sys.exit(1)
-```
-
-The process exits immediately with a clear error message rather than attempting to
-proceed and failing mid-renewal.
+[config.py](../config.py) validates settings before any graph node runs, so a bad
+configuration stops the process instead of failing mid-renewal.
 
 ### Docker
 
 In the Docker deployment, `.env` is passed to the container via `env_file:` in
 `docker-compose.yml` — it is **not copied into the image layer** at build time.
-The Dockerfile's `test-runner` stage uses a dummy `ANTHROPIC_API_KEY=dummy-build-key`
-solely to satisfy the settings singleton during the build-time unit test run; this
-value is not present in the production image.
-
 ### Logging level
 
 Structlog is configured at `INFO` level by default. `DEBUG` log statements in
@@ -425,7 +380,6 @@ successfully. If any unit test fails, the `production` stage is never built:
 # Stage 2: test-runner — runs unit tests; build fails here if tests fail
 FROM base AS test-runner
 COPY . .
-ENV ANTHROPIC_API_KEY=dummy-build-key
 RUN pytest tests/test_unit_acme.py -v
 
 # Stage 3: production — only reachable if test-runner succeeded
@@ -476,7 +430,6 @@ All other traffic is **outbound-only**:
 | Direction | Destination | Purpose |
 |---|---|---|
 | Outbound | CA ACME API (Let's Encrypt, DigiCert, …) | Certificate issuance |
-| Outbound | LLM provider API (Anthropic, OpenAI, …) | Planner / reporter inference |
 | Inbound | Port 80 (transient) | ACME HTTP-01 challenge response |
 
 There is no inbound management interface, no SSH server, no metrics endpoint, and
@@ -496,7 +449,7 @@ connections difficult.
 
 Retries are handled via a two-step process (Phase 3):
 
-1. **error_handler** (LLM) analyzes the failure and decides action (retry/skip/abort).
+1. **error_handler** analyzes the failure and decides action (retry/skip/abort).
    If retrying, it calculates the backoff delay and schedules a retry time:
    ```python
    # error_handler.py
@@ -515,7 +468,7 @@ Retries are handled via a two-step process (Phase 3):
        time.sleep(wait_time)  # blocking, or async version: await asyncio.sleep
    return {"retry_not_before": None}
    ```
-   This separates concerns: the LLM decides the action; the scheduler enforces timing.
+   This separates concerns: the error handler decides the action; the scheduler enforces timing.
    An async version (`retry_scheduler_async`) is available for future conversion to
    non-blocking execution ([agent/nodes/retry_scheduler.py](../agent/nodes/retry_scheduler.py)).
 
@@ -530,11 +483,10 @@ network timeout during order finalization) adds that domain to `failed_renewals`
 and the agent continues with the next domain. One bad domain cannot block all
 others.
 
-### Deterministic planner fallback
+### Deterministic planner
 
-If the planner LLM returns malformed JSON, the agent falls back to renewing all
-managed domains — the safest default. The agent never silently does nothing in
-response to an LLM failure.
+The planner has no parsing step or external call that can fail: the same
+certificate records give the same queue.
 
 ---
 

@@ -10,7 +10,7 @@ Each principle is a deliberate trade-off, documented with rationale and a link t
 
 ## Retrieval keywords
 
-`design principles`, `invariants`, `determinism`, `agent state`, `stateless client`, `nonce lifecycle`, `no concurrency`, `llm boundaries`, `retry isolation`, `atomic writes`, `security auditability`, `graph topology`
+`design principles`, `invariants`, `determinism`, `agent state`, `stateless client`, `nonce lifecycle`, `no concurrency`, `advisory boundaries`, `retry isolation`, `atomic writes`, `security auditability`, `graph topology`
 [negative keywords / not-this-doc]
 async, concurrency, parallel, checkpoint, nonce, stateful, CI, MCP, revoke, HTTP-01, DNS-01, EAB, configuration, storage, atomic, filesystem, docker, container, test, coverage, audit, performance, optimization, operator
 
@@ -28,7 +28,7 @@ This is the overriding principle. All other principles exist to serve it.
 - All state is explicit in `AgentState` — no hidden mutable state in clients or helpers
 - The account private key never appears in any log, trace, checkpoint, or serialized state
 - All file writes are atomic — no partial state is ever observable
-- All LLM outputs are validated before any protocol action is taken
+- No model output takes part in any protocol decision
 - Retry and backoff logic is isolated and bounded — no unbounded retries
 
 **Operational priority order:**
@@ -74,13 +74,11 @@ Domains are renewed one at a time through the LangGraph state machine. Concurren
 
 ---
 
-## 3. LLM Advisory, Never Authoritative
+## 3. Automated Judgment Is Advisory, Never Authoritative
 
-The LLM (planner node) produces a renewal priority plan. Its output is always passed through a deterministic validation layer before any action is taken.
+No node infers or classifies: which domains are renewed, and in what order, is computed by deterministic code. If inference is ever added, its output may inform an operator but never take an action, expand scope or alter the protocol flow.
 
-**Why:** LLMs can hallucinate domains not under management, drop domains silently, or return unparseable output. The validation layer strips hallucinated domains, recovers missing ones, and falls back to "renew everything" on JSON parse failure. The LLM's job is classification and observability — not access control over which domains get renewed.
-
-→ Full analysis: [DESIGN_RENEWAL_PLANNER_LLM_RATIONALE.md](DESIGN_RENEWAL_PLANNER_LLM_RATIONALE.md)
+→ Full analysis: [DESIGN_RENEWAL_PLANNER_DETERMINISTIC.md](DESIGN_RENEWAL_PLANNER_DETERMINISTIC.md)
 
 ---
 
@@ -132,17 +130,17 @@ When there is a choice between processing domains concurrently (faster) and proc
 
 **Why:** Cert renewal is a low-frequency, high-reliability operation — typically once per domain per 60–90 days. Throughput is not the constraint. Correctness and operational predictability are. A single cert renewed successfully in 5 minutes is better than three renewals attempted in parallel with a 20% chance of nonce collisions.
 
-**Determinism is load-bearing, not a preference.** Nonce sequencing (RFC 8555 § 6.5), LangGraph checkpoint reproducibility, and LLM output validation all depend on a deterministic execution order. Treating sequentiality as optional — even for a subset of domains — unravels multiple invariants simultaneously. This is why Hard Invariant 4 in CLAUDE.md (no concurrent ACME operations) admits no exceptions.
+**Determinism is load-bearing, not a preference.** Nonce sequencing (RFC 8555 § 6.5), LangGraph checkpoint reproducibility, and auditability all depend on a deterministic execution order. Treating sequentiality as optional — even for a subset of domains — unravels multiple invariants simultaneously. This is why Hard Invariant 4 in CLAUDE.md (no concurrent ACME operations) admits no exceptions.
 
 ---
 
 ## 9. Configuration over Code for Provider Differences
 
-All CA-specific behavior (directory URL, EAB requirement, key format) is isolated in the `AcmeClient` class hierarchy. All LLM-provider-specific behavior is isolated in `llm/factory.py`. Node code never branches on provider identity.
+All CA-specific behavior (directory URL, EAB requirement, key format) is isolated in the `AcmeClient` class hierarchy. Node code never branches on provider identity.
 
-**Why:** Provider-specific branches in business logic make nodes harder to test in isolation, create hidden dependencies, and cause subtle bugs when a new provider is added. The factory pattern means adding a new CA or LLM provider requires changing exactly two files (`acme/client.py`, `llm/factory.py`) and zero node files.
+**Why:** Provider-specific branches in business logic make nodes harder to test in isolation, create hidden dependencies, and cause subtle bugs when a new provider is added. The factory pattern means adding a new CA requires changing `acme/client.py` and zero node files.
 
-→ See: [acme/client.py](../../acme/client.py), [llm/factory.py](../../llm/factory.py)
+→ See: [acme/client.py](../../acme/client.py)
 
 ---
 
@@ -280,13 +278,13 @@ Certificate revocation uses a dedicated LangGraph state machine (`agent/revocati
 | **RFC compliance + security auditability** | **Overrides everything else** | `doc/RFC_COMPLIANCE.md` |
 | Stateless client | `AcmeClient` is a function, not an object | `acme/client.py` |
 | Sequential domains | One domain at a time | `agent/nodes/router.py` |
-| LLM advisory only | Validate every LLM output | `agent/nodes/planner.py` |
+| Judgment is advisory | No model output in renewal decisions | `agent/nodes/planner.py` |
 | Idempotent nodes | Safe to resume at any boundary | `agent/graph.py` |
 | Isolated retry logic | error_handler → retry_scheduler | `agent/nodes/retry_scheduler.py` |
 | Atomic writes | temp + fsync + rename | `storage/atomic.py` |
 | Key off state | Account key on disk only | `agent/nodes/account.py` |
 | Sequential > parallel | Correctness first | `DESIGN_NONCE_MANAGEMENT_STRATEGY.md` |
-| Factory pattern | No provider branches in nodes | `llm/factory.py` |
+| Factory pattern | No provider branches in nodes | `acme/client.py` |
 | Network calls named | All side effects in graph | `agent/graph.py` |
 | CA detection gated | Advisory only; skipped for named providers | `acme/ca_detection.py` |
 | Node architecture | Callable classes with Protocol | `agent/nodes/base.py` |

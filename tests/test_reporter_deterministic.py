@@ -1,5 +1,5 @@
 """
-Unit tests for summary_reporter in LLM_DISABLED mode.
+Unit tests for summary_reporter.
 
 Tests the deterministic summary reporter logic:
 - Reports all completed renewals

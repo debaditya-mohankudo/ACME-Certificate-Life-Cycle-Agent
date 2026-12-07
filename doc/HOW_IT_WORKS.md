@@ -1,6 +1,6 @@
 # How It Works
 
-The agent is a LangGraph `StateGraph` that walks through the **ACME protocol (RFC 8555)** step-by-step, with three LLM decision points. Each named node corresponds to a distinct RFC 8555 operation — see [RFC_COMPLIANCE.md](design/RFC_COMPLIANCE.md) for the full section-level mapping.
+The agent is a LangGraph `StateGraph` that walks through the **ACME protocol (RFC 8555)** step-by-step, with every decision made by deterministic code. Each named node corresponds to a distinct RFC 8555 operation — see [RFC_COMPLIANCE.md](design/RFC_COMPLIANCE.md) for the full section-level mapping.
 
 ## When to use this page
 
@@ -34,7 +34,7 @@ START
 [renewal_info_fetcher]    — RFC 9773 ARI: asks the CA for a renewal window (advisory, advance-only, never fails the run)
   │
   ▼
-[renewal_planner] (LLM)   — classifies domains: urgent / routine / skip
+[renewal_planner]         — queues missing, expiring (<= threshold) and ARI-selected domains
   │
   ├── no renewals needed ──────────────────────────────────► [summary_reporter] ──► END
   │
@@ -73,7 +73,7 @@ START
   │                                                                            │
   ├── more domains ────────────────────────────────────────────────────────────┘
   │
-  └── all done ──► [summary_reporter] (LLM) ──► END
+  └── all done ──► [summary_reporter] ──► END
 ```
 
 ---

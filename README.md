@@ -2,7 +2,7 @@
 ![alt text](<Screenshot 2026-07-15 at 17.29.05.png>)
 An agentic TLS certificate manager built on **LangGraph**. It monitors certificate expiry across multiple domains, plans renewals, executes the full **ACME RFC 8555** flow against RFC 8555-compliant CAs (Let's Encrypt, DigiCert, ZeroSSL, Sectigo, or a custom directory URL; EAB credentials where the CA requires them), and stores issued certificates as PEM files on the local filesystem. It runs once on demand (`--once`) or on a configurable daily schedule (`--schedule`, `SCHEDULE_TIME`, UTC). Revocation is supported through the CLI. The default CA is Let's Encrypt **staging**, whose certificates are not browser-trusted; select a production CA explicitly.
 
-**Deterministic by default** (`LLM_DISABLED=true`): no LLM API calls and fully auditable renewal logic. Set `LLM_DISABLED=false` to add an LLM planner (Claude or another provider) whose output is advisory and validated against the managed domains. In the default mode it needs network access to the CA only; with `LLM_DISABLED=false` it also needs access to the configured LLM provider.
+**Deterministic:** renewal selection is plain code with no model in the loop, so it is fully auditable. The agent needs network access to the CA only (and to your DNS provider's API for DNS-01).
 
 ---
 
@@ -29,8 +29,6 @@ python main.py --expiring-within 14 --json
 python main.py --domain-status my.local api.example.com
 python main.py --generate-test-cert example.com --days 90
 python main.py --revoke-cert example.com --reason 4
-# Deterministic mode (no LLM API calls)
-LLM_DISABLED=true python main.py --once
 # MCP server: renewal, expiry and status queries only (see OPERATIONS.md)
 python mcp_server.py
 ```

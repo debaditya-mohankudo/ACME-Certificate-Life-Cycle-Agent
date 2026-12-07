@@ -1,4 +1,4 @@
-"""HomeScreen — read-only config summary (CA_PROVIDER, managed domains, LLM
+"""HomeScreen — read-only config summary (CA_PROVIDER, managed domains, planner
 mode). No network calls, no cert-store access — matches the safety of
 main.py's existing read-only query commands.
 
@@ -35,10 +35,9 @@ def _format_config_summary() -> str:
 
 
 def _status_chips() -> list[Static]:
-    llm_disabled = config.settings.LLM_DISABLED
     return [
         status_chip("acme mode", kind="success"),
-        status_chip("deterministic (No LLM calls)" if llm_disabled else "LLM planner enabled", kind="success" if llm_disabled else "warning"),
+        status_chip("deterministic (No LLM calls)", kind="success"),
     ]
 
 

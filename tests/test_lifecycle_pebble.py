@@ -51,7 +51,7 @@ def _run_agent(pebble_settings, renewal_threshold_days: int) -> dict:
 
 
 @requires_pebble
-def test_certificate_lifecycle(pebble_settings, mock_llm_nodes):
+def test_certificate_lifecycle(pebble_settings):
     """
     Full TLS certificate lifecycle:
 
@@ -68,7 +68,7 @@ def test_certificate_lifecycle(pebble_settings, mock_llm_nodes):
     cert_dir = Path(pebble_settings.CERT_STORE_PATH) / domain
 
     # ── 1. ISSUE ─────────────────────────────────────────────────────────────
-    # No cert exists → scanner marks needs_renewal=True → planner says "routine"
+    # No cert exists → scanner marks needs_renewal=True → planner queues it
     # → full ACME flow runs → cert.pem written to disk
 
     result_v1 = _run_agent(pebble_settings, renewal_threshold_days=30)
@@ -112,8 +112,8 @@ def test_certificate_lifecycle(pebble_settings, mock_llm_nodes):
     )
 
     # ── 3. RENEW ─────────────────────────────────────────────────────────────
-    # Threshold=9999 → scanner sets needs_renewal=True → planner mock returns
-    # "routine: [domain]" → full ACME flow runs → new cert replaces old cert
+    # Threshold=9999 → scanner sets needs_renewal=True → planner queues it
+    # → full ACME flow runs → new cert replaces old cert
 
     result_v2 = _run_agent(pebble_settings, renewal_threshold_days=9999)
 
@@ -161,7 +161,7 @@ def test_certificate_lifecycle(pebble_settings, mock_llm_nodes):
 
 
 @requires_pebble
-def test_revoke_original_cert_after_renewal(pebble_settings, mock_llm_nodes):
+def test_revoke_original_cert_after_renewal(pebble_settings):
     """
     Revoke the original (superseded) certificate after a renewal.
     Uses reason code 4 (superseded) to indicate the cert was replaced.

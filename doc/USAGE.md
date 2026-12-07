@@ -19,7 +19,7 @@ python main.py --once
 | Code | Meaning | What to do |
 |------|---------|------------|
 | `0` | Every due certificate renewed, or nothing was due | Nothing |
-| `1` | The run could not start or crashed: invalid configuration, a bad command-line flag, no `MANAGED_DOMAINS`, a missing LLM API key, or an unhandled exception | Fix the configuration, or read the traceback. A configuration or flag error stops the run before any domain is processed; a crash can happen mid-run, so check the log for domains that did renew |
+| `1` | The run could not start or crashed: invalid configuration, a bad command-line flag, no `MANAGED_DOMAINS`, or an unhandled exception | Fix the configuration, or read the traceback. A configuration or flag error stops the run before any domain is processed; a crash can happen mid-run, so check the log for domains that did renew |
 | `2` | The run finished, but one or more domains failed to renew (`failed_renewals` is non-empty) | Read the run log — the summary line lists renewed and failed domains; the next run retries them |
 
 Each code has one meaning. A command-line usage error exits `1`, not argparse's usual `2`, so `2` always means failed domains.

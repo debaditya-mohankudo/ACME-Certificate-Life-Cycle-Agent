@@ -51,7 +51,7 @@ State flow through the graph:
 └────────────────────┬────────────────────────────────────┘
                      ↓
 ┌─────────────────────────────────────────────────────────┐
-│ planner (LLM)                                           │
+│ planner                                                 │
 │   pending_renewals = ["api.example.com"]               │
 │   current_nonce = state["current_nonce"]  ✓ unchanged  │
 └────────────────────┬────────────────────────────────────┘

@@ -1,5 +1,5 @@
 """
-Unit tests for RevocationReporterNode in LLM_DISABLED mode.
+Unit tests for RevocationReporterNode.
 
 Tests the deterministic revocation reporter logic:
 - Reports all revoked domains
@@ -7,7 +7,7 @@ Tests the deterministic revocation reporter logic:
 - Correctly maps RFC 5280 reason codes to names
 - Status: SUCCESS (no failures), PARTIAL (some failures), FAILED (all failures)
 - Output is plain text with box borders (═══)
-- LLM is never called when LLM_DISABLED=True
+- No messages are produced
 """
 from __future__ import annotations
 
@@ -190,7 +190,7 @@ def test_reason_code_shown_numerically():
 
 
 def test_run_uses_deterministic_when_llm_disabled():
-    """RevocationReporterNode.run() calls _run_deterministic when LLM_DISABLED=True."""
+    """RevocationReporterNode.run() calls _run_deterministic."""
 
     state = _base_revocation_state(
         revoked_domains=["api.example.com"],

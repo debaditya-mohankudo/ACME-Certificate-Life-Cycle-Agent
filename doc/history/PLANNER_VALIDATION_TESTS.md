@@ -5,7 +5,7 @@
 - Wiki home: [WIKI_HOME.md](WIKI_HOME.md)
 - Security & quality hub: [WIKI_SECURITY_QUALITY.md](WIKI_SECURITY_QUALITY.md)
 - CI test coverage: [CI_TEST_COVERAGE.md](CI_TEST_COVERAGE.md)
-- LLM nodes: [LLM_NODES.md](../LLM_NODES.md)
+- LLM nodes: LLM_NODES.md (removed)
 
 ## Overview
 

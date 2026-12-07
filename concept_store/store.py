@@ -13,7 +13,7 @@ class ConceptStore:
     """Stores architectural concepts as a JSON file keyed by concept name.
 
     Each concept:
-        name        — unique slug (e.g. "planner-llm-vs-deterministic-dispatch")
+        name        — unique slug (e.g. "renewal-planner-deterministic")
         module      — source file (e.g. "agent/nodes/planner.py")
         description — what this module/concept does architecturally
         invariants  — list[str] of constraints that must always hold

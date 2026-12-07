@@ -191,16 +191,9 @@ async def health(
                 settings_override=effective_settings,
             ):
                 current_settings = config.settings
-                missing_llm_key = not current_settings.LLM_DISABLED and (
-                    (current_settings.LLM_PROVIDER == "anthropic" and not current_settings.ANTHROPIC_API_KEY)
-                    or (current_settings.LLM_PROVIDER == "openai" and not current_settings.OPENAI_API_KEY)
-                )
-
                 warnings: list[str] = []
                 if not current_settings.MANAGED_DOMAINS:
                     warnings.append("MANAGED_DOMAINS is empty")
-                if missing_llm_key:
-                    warnings.append(f"{current_settings.LLM_PROVIDER.upper()} API key is not set")
                 if (
                     current_settings.HTTP_CHALLENGE_MODE == "standalone"
                     and current_settings.HTTP_CHALLENGE_PORT != 80
@@ -213,7 +206,6 @@ async def health(
                     "ok": len(warnings) == 0,
                     "provider": current_settings.CA_PROVIDER,
                     "acme_directory": current_settings.ACME_DIRECTORY_URL,
-                    "llm_provider": current_settings.LLM_PROVIDER,
                     "challenge_mode": current_settings.HTTP_CHALLENGE_MODE,
                     "managed_domain_count": len(current_settings.MANAGED_DOMAINS),
                     "warnings": warnings,

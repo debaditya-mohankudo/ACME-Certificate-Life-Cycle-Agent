@@ -13,7 +13,6 @@
 - **Python 3.11+**
 - **Port 80 available** (for standalone HTTP-01 challenge mode). On Linux, use `authbind` or `sudo` to bind port 80 as a non-root user. See [HTTP challenge modes](HTTP_CHALLENGE_MODES.md) for options.
 - **CA credentials** — for DigiCert: a DigiCert account with ACME enabled (Console → Automation → ACME), obtain your `ACME_EAB_KEY_ID` and `ACME_EAB_HMAC_KEY`. For Let's Encrypt: no credentials needed.
-- An **LLM API key** (only if you set `LLM_DISABLED=false`; the default planner is deterministic and needs none) — supports **Anthropic Claude** (default), **OpenAI**, or **Ollama** (local). See [LLM nodes and provider support](LLM_NODES.md).
 
 ## 1. Clone and install dependencies
 
@@ -53,9 +52,5 @@ private or enterprise CA, point `ACME_CA_BUNDLE` at its bundle rather than
 setting `ACME_INSECURE=true`. For local testing against the Pebble stub CA, use
 `.env.pebble` instead of editing `.env` — see
 [PEBBLE_TESTING_SERVER.md](PEBBLE_TESTING_SERVER.md).
-
-The renewal planner runs deterministically out of the box (`LLM_DISABLED=true`),
-so no LLM provider or API key is needed; see
-[CONFIGURATION.md](CONFIGURATION.md) for the `LLM_*` options.
 
 All available options are documented in [`.env.example`](../.env.example) and the [Configuration reference](CONFIGURATION.md).

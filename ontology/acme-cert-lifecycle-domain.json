@@ -59,7 +59,7 @@
     },
     "RenewalPlannerNode": {
       "bounded_context": "Certificate Lifecycle Management",
-      "definition": "Decides pending_renewals' order from the scanned CertRecords, either via an LLM (advisory prioritisation only, validated against managed_domains afterward) or a deterministic fallback (no-cert domains first, then soonest-to-expire) when LLM_DISABLED is set. The deterministic path is what actually gates a real renewal decision; the LLM path can only reorder or drop within it, never invent a domain to act on, and cannot drop a domain the CA's ARI window has selected.",
+      "definition": "Builds pending_renewals from the scanned CertRecords by deterministic rule: no-cert domains first, then domains at or under the threshold soonest-to-expire, then ARI-selected ones. No model output takes part.",
       "evidence": "agent/nodes/planner.py:RenewalPlannerNode"
     },
     "ErrorHandlerNode": {
@@ -94,7 +94,7 @@
     },
     "Settings": {
       "bounded_context": "Configuration",
-      "definition": "The single pydantic settings class, instantiated once as the config.settings singleton: CA_PROVIDER, ACME_DIRECTORY_URL resolution, MANAGED_DOMAINS, EAB credentials, challenge, storage and LLM fields. Validated at construction, so a bad combination fails before any network call; CLI and MCP overrides build a new instance rather than mutating fields.",
+      "definition": "The single pydantic settings class, instantiated once as the config.settings singleton: CA_PROVIDER, ACME_DIRECTORY_URL resolution, MANAGED_DOMAINS, EAB credentials, challenge, and storage fields. Validated at construction, so a bad combination fails before any network call; CLI and MCP overrides build a new instance rather than mutating fields.",
       "evidence": "config.py:Settings"
     },
     "AcmeAccountKey": {
@@ -129,7 +129,7 @@
     },
     "RevocationReasonCode": {
       "bounded_context": "Certificate Lifecycle Management",
-      "definition": "The RFC 5280 §5.3.1 CRL reason code (integer 0-10) attached to a Revocation: in practice 0=unspecified, 1=keyCompromise, 4=superseded, 5=cessationOfOperation. Validated to the 0-10 range in acme/client.py:revoke_certificate; omitted from the revokeCert payload entirely when 0, per RFC 8555 §7.6 which makes the field optional. Comes from a deterministic CLI argument (--reason), never from the LLM -- the revoke-cert skill maps an operator's plain-English cause to a code as advisory input only, the code that acts is the validated integer. reporter.py maps it back to a name for the summary.",
+      "definition": "The RFC 5280 §5.3.1 CRL reason code (integer 0-10) attached to a Revocation: in practice 0=unspecified, 1=keyCompromise, 4=superseded, 5=cessationOfOperation. Validated to the 0-10 range in acme/client.py:revoke_certificate; omitted from the revokeCert payload entirely when 0, per RFC 8555 §7.6 which makes the field optional. Comes from a deterministic CLI argument (--reason), never from a model -- the revoke-cert skill maps an operator's plain-English cause to a code as advisory input only, the code that acts is the validated integer. reporter.py maps it back to a name for the summary.",
       "evidence": "agent/state.py:AcmeOrder, agent/nodes/reporter.py"
     },
     "AcmeEab": {

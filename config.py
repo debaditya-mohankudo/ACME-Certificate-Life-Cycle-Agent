@@ -70,16 +70,6 @@ class Settings(BaseSettings):
     DOMAIN_KEY_SIZE: int = 2048
     ECC_CURVE: Literal["secp256r1", "secp384r1", "secp521r1"] = "secp256r1"
 
-    # ── LLM (renewal planner only — error_handler/reporter remain deterministic) ──
-    LLM_DISABLED: bool = True   # Default: deterministic planner; set False to enable LLM
-    # claude_cli shells to `claude -p --safe-mode --tools none` (reuses the caller's
-    # existing Claude Code login) — no API key or `uv sync --extra llm-*` needed,
-    # which is why it's the default once LLM_DISABLED=False.
-    LLM_PROVIDER: Literal["anthropic", "openai", "ollama", "claude_cli"] = "claude_cli"
-    ANTHROPIC_API_KEY: str = ""
-    OPENAI_API_KEY: str = ""
-    OLLAMA_BASE_URL: str = "http://localhost:11434"
-    LLM_MODEL_PLANNER: str = "haiku"
 
     # ── Scheduling ─────────────────────────────────────────────────────────
     SCHEDULE_TIME: str = "06:00"
@@ -112,47 +102,6 @@ class Settings(BaseSettings):
         if normalized not in allowed:
             raise ValueError(f"KEY_TYPE must be one of {allowed}")
         return normalized
-
-    @field_validator("LLM_DISABLED", mode="before")
-    @classmethod
-    def validate_llm_disabled(cls, v: object) -> bool:
-        """Validate LLM_DISABLED is a boolean flag.
-
-        Accepts truthy/falsy values and converts to bool: bool passthrough,
-        common string forms (true/false/1/0/yes/no), and int-like values.
-        """
-        if isinstance(v, bool):
-            return v
-        if isinstance(v, str):
-            lowered = v.strip().lower()
-            if lowered in {"true", "1", "yes", "on"}:
-                return True
-            elif lowered in {"false", "0", "no", "off"}:
-                return False
-            else:
-                raise ValueError(
-                    f"LLM_DISABLED must be a boolean (true/false), got: {v!r}"
-                )
-        try:
-            return bool(v)
-        except Exception:
-            raise ValueError(
-                f"LLM_DISABLED must be a boolean, got: {type(v).__name__}"
-            )
-
-    @model_validator(mode="after")
-    def validate_llm_available(self) -> "Settings":
-        """If LLM is enabled, verify langchain packages are installed."""
-        if not self.LLM_DISABLED:
-            try:
-                import langchain.chat_models  # noqa: F401
-            except ImportError:
-                raise ValueError(
-                    "LLM_DISABLED=false but langchain is not installed. "
-                    "Run: uv sync --extra llm-anthropic  (or llm-openai / llm-ollama)\n"
-                    "Or set LLM_DISABLED=true in .env to run without LLM."
-                )
-        return self
 
     @model_validator(mode="after")
     def validate_key_type_settings(self) -> "Settings":
@@ -336,9 +285,9 @@ class Settings(BaseSettings):
         """
         logger.info(
             "Settings resolved: mode=acme ca_provider=%s directory_url=%s "
-            "managed_domains=%d challenge_mode=%s llm_disabled=%s llm_provider=%s",
+            "managed_domains=%d challenge_mode=%s",
             self.CA_PROVIDER, self.ACME_DIRECTORY_URL, len(self.MANAGED_DOMAINS),
-            self.HTTP_CHALLENGE_MODE, self.LLM_DISABLED, self.LLM_PROVIDER,
+            self.HTTP_CHALLENGE_MODE,
         )
         if self.ACME_INSECURE:
             logger.warning(

@@ -25,10 +25,6 @@ acme-agent/
 ├── .env.example                 # Copy to .env and fill in credentials
 ├── CLAUDE.md                    # Development guide and conventions
 │
-├── llm/
-│   ├── __init__.py
-│   └── factory.py               # Provider-agnostic LLM factory (Anthropic, OpenAI, Ollama)
-│
 ├── acme/
 │   ├── client.py                # Stateless ACME RFC 8555 HTTP client
 │   ├── crypto.py                # Domain key generation + CSR creation
@@ -45,11 +41,10 @@ acme-agent/
 ├── agent/
 │   ├── state.py                 # AgentState, CertRecord, AcmeOrder TypedDicts
 │   ├── graph.py                 # StateGraph builder + initial_state helper
-│   ├── prompts.py               # LLM prompts for planner, error handler, reporter
 │   └── nodes/
 │       ├── scanner.py           # certificate_scanner
 │       ├── ari.py               # renewal_info_fetcher (RFC 9773 ARI)
-│       ├── planner.py           # renewal_planner (LLM)
+│       ├── planner.py           # renewal_planner
 │       ├── account.py           # acme_account_setup
 │       ├── order.py             # order_initializer
 │       ├── challenge.py         # challenge_setup + challenge_verifier
@@ -57,16 +52,16 @@ acme-agent/
 │       ├── finalizer.py         # order_finalizer + cert_downloader
 │       ├── storage.py           # storage_manager
 │       ├── router.py            # routing functions for conditional edges
-│       ├── error_handler.py     # error_handler (LLM)
+│       ├── error_handler.py     # error_handler
 │       ├── retry_scheduler.py   # retry_scheduler (applies backoff)
-│       └── reporter.py          # summary_reporter (LLM)
+│       └── reporter.py          # summary_reporter
 │
 ├── doc/                         # Detailed documentation
-│   ├── SECURITY.md              # 13-section security analysis (TLS, ACME, LLM validation, etc.)
+│   ├── SECURITY.md              # 13-section security analysis (TLS, ACME, renewal scope, etc.)
 │   └── DOCKER_TEST_FLOW.md      # End-to-end Pebble integration test flow in Docker
 │
 ├── tests/
-│   ├── conftest.py              # Pebble fixture, mock_llm_nodes fixture
+│   ├── conftest.py              # Pebble fixtures
 │   ├── test_unit_acme.py        # Unit tests (ACME, crypto, state)
 │   ├── test_integration_pebble.py
 │   └── test_lifecycle_pebble.py

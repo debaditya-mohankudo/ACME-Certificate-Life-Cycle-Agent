@@ -123,13 +123,13 @@
         "The same window, cert ID and clock always yield the same selection decision",
         "CLI expiry listing and domain status make no ARI network call"
       ],
-      "last_validated": "2026-12-07T08:53:50.180320+00:00",
+      "last_validated": "2026-12-07T21:52:49.617001+00:00",
       "module": "agent/nodes/ari.py",
       "name": "ari-advisory-advance-only",
       "related": [
-        "planner-llm-vs-deterministic-dispatch",
         "agent-state-typed-schema",
-        "renewal-graph-single-acme-topology"
+        "renewal-graph-single-acme-topology",
+        "renewal-planner-deterministic"
       ]
     },
     "ari-certificate-id-offline": {
@@ -295,32 +295,6 @@
         "authorization-already-valid-skip"
       ]
     },
-    "claude-cli-llm-provider-no-key-required": {
-      "confidence": 0.9,
-      "contracts": [
-        "ClaudeCLIChatModel.invoke() returns an object with a .content attribute compatible with langchain's AIMessage interface"
-      ],
-      "created_at": "2026-07-03T22:48:21.998323+00:00",
-      "description": "make_llm() special-cases LLM_PROVIDER='claude_cli' to shell out to the `claude` binary (--safe-mode --tools none) reusing the caller's existing OAuth login, bypassing the langchain/API-key path entirely and requiring no ANTHROPIC_API_KEY or optional extras.",
-      "evidence": [
-        "llm/factory.py:_ClaudeCLIResponse.__init__",
-        "llm/factory.py:ClaudeCLIChatModel",
-        "llm/factory.py:ClaudeCLIChatModel.invoke",
-        "llm/factory.py:_llm_kwargs_registry",
-        "llm/factory.py:make_llm"
-      ],
-      "invariants": [
-        "claude_cli path never requires langchain to be installed or any API key",
-        "--tools none and --safe-mode are always passed to prevent agentic/tool execution and reduce token overhead"
-      ],
-      "last_validated": "2026-07-14T23:00:44.681391+00:00",
-      "module": "llm/factory.py",
-      "name": "claude-cli-llm-provider-no-key-required",
-      "related": [
-        "planner-llm-output-domain-validation",
-        "planner-llm-vs-deterministic-dispatch"
-      ]
-    },
     "cli-command-registry-dispatch": {
       "confidence": 0.8,
       "contracts": [
@@ -354,7 +328,7 @@
         "A clean --once run returns normally from main() rather than calling sys.exit(0)"
       ],
       "created_at": "2026-12-07T03:21:31.613274+00:00",
-      "description": "`main.py --once` exits with one of three codes, each with one meaning, so cron/systemd/Kubernetes can alert: 0 = all due renewed or nothing due, 1 = could not start or crashed (bad config, bad flag, no domains, missing LLM key, unhandled exception), 2 = run finished with failed_renewals non-empty.",
+      "description": "`main.py --once` exits with one of three codes, each with one meaning, so cron/systemd/Kubernetes can alert: 0 = all due renewed or nothing due, 1 = could not start or crashed (bad config, bad flag, no domains, unhandled exception), 2 = run finished with failed_renewals non-empty.",
       "evidence": [
         "main.py:EXIT_DOMAINS_FAILED",
         "main.py:_CliArgumentParser",
@@ -370,7 +344,7 @@
         "An exception escaping graph.invoke exits 1 by the interpreter's default (traceback), not 2",
         "mcp_server renew_once on a partial failure returns the state; it never sees a SystemExit(2) and so never turns it into RuntimeError"
       ],
-      "last_validated": "2026-12-07T03:21:31.613293+00:00",
+      "last_validated": "2026-12-07T21:52:51.007103+00:00",
       "module": "main.py",
       "name": "cli-once-exit-codes",
       "related": [
@@ -589,7 +563,7 @@
         "ACME_INSECURE=True is test-only -- it disables TLS verification against Pebble's self-signed CA and must never appear in a real config"
       ],
       "created_at": "2026-08-31T05:42:15.590165+00:00",
-      "description": "The Pebble integration tests drive the real compiled graph end-to-end against a local stub CA, but they are environment-gated and excluded from CI. requires_pebble is a pytest.mark.skipif guard that probes a live socket at collection time (TCP localhost:14000) with a 1s timeout -- an absent server means the test is skipped, never failed. CI (.github/workflows/tests.yml) runs `pytest -m \"not integration\"` under `-n auto`, so integration coverage is a local/manual gate only, never enforced by CI. The `integration` marker (pyproject.toml) also means 'run sequentially only': these tests share the process-wide config.settings singleton and one Pebble instance, so parallel execution would corrupt state. The pebble_settings fixture swaps the whole config.settings object (a Settings pointed at the local stub, CA_PROVIDER='custom', ACME_INSECURE=True) and restore the original in teardown -- the same singleton-swap pattern as runtime-settings-override-singleton-swap and mcp-temporary-settings-override-contextmanager. Pebble runs with PEBBLE_VA_ALWAYS_VALID=1 so HTTP-01/DNS-01 challenges auto-approve without real DNS or port-80 access; the LLM planner is mocked (mock_llm_nodes patches llm.factory.init_chat_model) so no API key is needed.",
+      "description": "The Pebble integration tests drive the real compiled graph end-to-end against a local stub CA, but they are environment-gated and excluded from CI. requires_pebble is a pytest.mark.skipif guard that probes a live socket at collection time (TCP localhost:14000) with a 1s timeout -- an absent server means the test is skipped, never failed. CI (.github/workflows/tests.yml) runs `pytest -m \"not integration\"` under `-n auto`, so integration coverage is a local/manual gate only, never enforced by CI. The `integration` marker (pyproject.toml) also means 'run sequentially only': these tests share the process-wide config.settings singleton and one Pebble instance, so parallel execution would corrupt state. The pebble_settings fixture swaps the whole config.settings object (a Settings pointed at the local stub, CA_PROVIDER='custom', ACME_INSECURE=True) and restore the original in teardown -- the same singleton-swap pattern as runtime-settings-override-singleton-swap and mcp-temporary-settings-override-contextmanager. Pebble runs with PEBBLE_VA_ALWAYS_VALID=1 so HTTP-01/DNS-01 challenges auto-approve without real DNS or port-80 access.",
       "evidence": [
         "tests/conftest.py:requires_pebble",
         "tests/conftest.py:pebble_settings",
@@ -604,9 +578,10 @@
         "integration-marked tests run sequentially, never under `-n auto` -- they share config.settings and a single Pebble instance",
         "pebble_settings restores the original config.settings object in teardown; swapping settings without the fixture leaks the stub config into later tests"
       ],
-      "last_validated": "2026-08-31T05:42:15.590165+00:00",
+      "last_validated": "2026-12-07T21:52:53.829610+00:00",
       "module": "tests/conftest.py",
-      "name": "integration-tests-pebble-env-gated-ci-excluded"
+      "name": "integration-tests-pebble-env-gated-ci-excluded",
+      "related": []
     },
     "jsonl-structured-logging": {
       "confidence": 0.85,
@@ -841,50 +816,6 @@
         "retry-scheduler-backoff-gate"
       ]
     },
-    "planner-llm-output-domain-validation": {
-      "confidence": 0.9,
-      "contracts": [
-        "Callers of renewal_planner can trust pending_renewals contains only valid managed domains, even under a malformed/hallucinating LLM"
-      ],
-      "created_at": "2026-07-03T22:48:21.993450+00:00",
-      "description": "_parse_and_validate strips markdown fences, drops non-string entries, filters out hallucinated domains not in managed_domains, and backfills any unclassified managed domain into 'routine', guaranteeing every managed domain appears in exactly one bucket.",
-      "evidence": [
-        "agent/nodes/planner.py:_parse_and_validate"
-      ],
-      "invariants": [
-        "Every managed domain appears in exactly one of urgent/routine/skip after validation",
-        "No domain outside managed_domains is ever added to pending_renewals from LLM output"
-      ],
-      "last_validated": "2026-07-14T23:00:44.681391+00:00",
-      "module": "agent/nodes/planner.py",
-      "name": "planner-llm-output-domain-validation",
-      "related": [
-        "planner-llm-vs-deterministic-dispatch",
-        "claude-cli-llm-provider-no-key-required"
-      ]
-    },
-    "planner-llm-vs-deterministic-dispatch": {
-      "confidence": 0.85,
-      "contracts": [
-        "pending_renewals is always populated in priority order regardless of which path is taken"
-      ],
-      "created_at": "2026-07-03T22:48:21.993834+00:00",
-      "description": "RenewalPlannerNode.run dispatches to LLM-based or deterministic planning based on settings.LLM_DISABLED, with the deterministic path ordering no-cert domains first then expiry-soon domains sorted ascending by days.",
-      "evidence": [
-        "agent/nodes/planner.py:RenewalPlannerNode.run",
-        "agent/nodes/planner.py:_parse_and_validate"
-      ],
-      "invariants": [
-        "Deterministic mode never calls out to any LLM/network"
-      ],
-      "last_validated": "2026-07-14T23:00:44.681391+00:00",
-      "module": "agent/nodes/planner.py",
-      "name": "planner-llm-vs-deterministic-dispatch",
-      "related": [
-        "planner-llm-output-domain-validation",
-        "claude-cli-llm-provider-no-key-required"
-      ]
-    },
     "production-safe-example-config": {
       "confidence": 0.95,
       "contracts": [
@@ -936,6 +867,29 @@
       "module": "agent/graph.py",
       "name": "renewal-graph-single-acme-topology",
       "related": []
+    },
+    "renewal-planner-deterministic": {
+      "confidence": 0.8,
+      "contracts": [
+        "The same cert_records, managed_domains and threshold give the same pending_renewals"
+      ],
+      "created_at": "2026-12-07T21:52:47.857168+00:00",
+      "description": "RenewalPlannerNode builds pending_renewals by deterministic rule only: no-cert domains first, then days <= threshold ascending, then ARI-selected domains. No model output takes part (task:9d115f85).",
+      "evidence": [
+        "agent/nodes/planner.py:RenewalPlannerNode.run",
+        "agent/nodes/planner.py:_renewal_planner_deterministic",
+        "tests/test_planner_deterministic.py:test_leftover_llm_settings_in_env_are_ignored"
+      ],
+      "invariants": [
+        "The planner makes no LLM or network call",
+        "LLM_* keys left in an old .env are ignored and change nothing"
+      ],
+      "last_validated": "2026-12-07T21:52:47.857516+00:00",
+      "module": "agent/nodes/planner.py",
+      "name": "renewal-planner-deterministic",
+      "related": [
+        "ari-advisory-advance-only"
+      ]
     },
     "retry-scheduler-backoff-gate": {
       "confidence": 0.8,
@@ -1108,6 +1062,6 @@
     "extracted_at": "2026-07-04T03:55:16.785719+00:00",
     "last_reviewed": "2026-07-14T23:01:26.831965+00:00",
     "note": "validated at 537226e0c7be97d19517385e35523d0b6158c5c4; deep-corrected evidence for config.py/main.py/scanner.py/storage.py-derived concepts (drifted line ranges from AcmeConfig/SpiffeConfig split + CLI additions), fast-path bumped last_validated for concepts whose module had zero commits since prior extraction commit 4d79b09a1a0699e9807113c883511f6001034b73",
-    "updated_at": "2026-12-07T09:52:20.516622+00:00"
+    "updated_at": "2026-12-07T21:52:55.722896+00:00"
   }
 }

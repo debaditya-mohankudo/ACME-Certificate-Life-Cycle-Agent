@@ -15,7 +15,7 @@ Architectural knowledge base for this repo — a JSON-backed store of high-level
 
   Without this, there'd be no way to tell whether a concept is stale relative to *current* HEAD — only when it was last touched in wall-clock time. To check staleness: `git log --since=<extracted_at> --oneline -- <module>` for a given concept's module; non-empty output means code changed after the concepts were last extracted.
 
-  `concepts` is keyed by a unique kebab-case `name` slug (e.g. `"planner-llm-vs-deterministic-dispatch"`). Each entry:
+  `concepts` is keyed by a unique kebab-case `name` slug (e.g. `"renewal-planner-deterministic"`). Each entry:
 
   | Field | Meaning |
   |---|---|

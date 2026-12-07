@@ -33,7 +33,6 @@ class _FakeAcmeSettings:
     ACME_DIRECTORY_URL = "https://acme-v02.api.letsencrypt.org/directory"
     MANAGED_DOMAINS = ["example.com", "shop.example.com"]
     HTTP_CHALLENGE_MODE = "standalone"
-    LLM_DISABLED = True
 
 
 def test_format_config_summary_acme_mode(monkeypatch):

@@ -5,7 +5,7 @@ Topology:
   START
     → certificate_scanner
     → renewal_info_fetcher      (RFC 9773 ARI, advisory; never raises)
-    → renewal_planner (LLM)
+    → renewal_planner           (deterministic)
     → [conditional: no_renewals → summary_reporter → END]
     → acme_account_setup
     → [conditional: account_failed → summary_reporter (every pending domain recorded failed)]

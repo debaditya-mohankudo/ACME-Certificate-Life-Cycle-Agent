@@ -2,7 +2,7 @@
 
 The contract cron, systemd timers and Kubernetes Jobs rely on:
   0  every due certificate renewed, or nothing was due
-  1  could not start: bad config, bad flag, no domains, missing LLM key, crash
+  1  could not start: bad config, bad flag, no domains, crash
   2  the run finished but one or more domains failed (failed_renewals non-empty)
 
 And the placement rule behind it: only the CLI handler exits. run_once returns
@@ -56,7 +56,7 @@ def test_once_any_failed_domain_exits_2(monkeypatch):
 
 def test_once_no_managed_domains_exits_1(monkeypatch):
     monkeypatch.setattr(main, "apply_runtime_settings_overrides", lambda **_: None)
-    monkeypatch.setattr(config, "settings", SimpleNamespace(MANAGED_DOMAINS=[], LLM_DISABLED=True))
+    monkeypatch.setattr(config, "settings", SimpleNamespace(MANAGED_DOMAINS=[]))
     monkeypatch.setattr(sys, "argv", ["main.py", "--once"])
 
     with pytest.raises(SystemExit) as exc:
@@ -85,7 +85,6 @@ def test_once_invalid_config_exits_1(tmp_path):
         **os.environ,
         "CA_PROVIDER": "bogus",
         "MANAGED_DOMAINS": "",
-        "LLM_DISABLED": "true",
     }
     proc = subprocess.run(
         [sys.executable, str(REPO_ROOT / "main.py"), "--once"],
@@ -103,7 +102,6 @@ def test_once_invalid_config_exits_1(tmp_path):
 def _fake_settings(tmp_path) -> SimpleNamespace:
     return SimpleNamespace(
         MANAGED_DOMAINS=["a.example.com"],
-        LLM_DISABLED=True,
         CERT_STORE_PATH=str(tmp_path / "certs"),
         ACCOUNT_KEY_PATH=str(tmp_path / "account.key"),
         RENEWAL_THRESHOLD_DAYS=30,

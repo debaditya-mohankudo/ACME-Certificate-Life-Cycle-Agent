@@ -28,7 +28,7 @@ Use this hub for system design decisions, invariants, and protocol-level rationa
 - Retry/backoff analysis: [DESIGN_BACKOFF_INTEGRATION_ANALYSIS.md](DESIGN_BACKOFF_INTEGRATION_ANALYSIS.md)
 - Async scheduler design notes: [DESIGN_ASYNC_SCHEDULER_PLAN.md](DESIGN_ASYNC_SCHEDULER_PLAN.md)
 - Stateful vs stateless client analysis: [DESIGN_STATEFUL_CLIENT_ANALYSIS.md](../design/DESIGN_STATEFUL_CLIENT_ANALYSIS.md)
-- Planner rationale: [DESIGN_RENEWAL_PLANNER_LLM_RATIONALE.md](../design/DESIGN_RENEWAL_PLANNER_LLM_RATIONALE.md)
+- Planner rationale: DESIGN_RENEWAL_PLANNER_LLM_RATIONALE.md (removed)
 - Node implementation analysis: [NODE_IMPLEMENTATION_ANALYSIS.md](NODE_IMPLEMENTATION_ANALYSIS.md)
 
 ---

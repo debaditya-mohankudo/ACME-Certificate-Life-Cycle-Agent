@@ -8,7 +8,7 @@ Use this hub for security posture, observability, and testing/quality references
 
 - Start here for "is this safe", "how is it validated", and "what tests cover this" questions.
 - Use [SECURITY.md](../SECURITY.md) for security controls, and [CI_TEST_COVERAGE.md](CI_TEST_COVERAGE.md) for testing policy and suite composition.
-- For LLM behavior boundaries, use [LLM_NODES.md](../LLM_NODES.md) and cross-check architectural limits in [DESIGN_PRINCIPLES.md](../design/DESIGN_PRINCIPLES.md).
+- For LLM behavior boundaries, use LLM_NODES.md (removed) and cross-check architectural limits in [DESIGN_PRINCIPLES.md](../design/DESIGN_PRINCIPLES.md).
 
 ---
 
@@ -36,7 +36,7 @@ Use this hub for security posture, observability, and testing/quality references
 
 ## LLM-specific Quality
 
-- LLM node behavior and constraints: [LLM_NODES.md](../LLM_NODES.md)
+- LLM node behavior and constraints: LLM_NODES.md (removed)
 
 ---
 

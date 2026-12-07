@@ -16,7 +16,7 @@
 ```bash
 # 1. Copy the example config and fill in your values
 cp .env.example .env
-# Edit .env: set ANTHROPIC_API_KEY, MANAGED_DOMAINS, CA_PROVIDER, etc.
+# Edit .env: set MANAGED_DOMAINS, CA_PROVIDER, etc.
 
 # 2. Build and start the agent in the background
 docker compose up -d --build
@@ -33,16 +33,16 @@ daily at `SCHEDULE_TIME` (default `06:00` UTC).
 The `production` stage is built from a clean `python:3.12-slim` and contains only the
 runtime dependencies (`uv sync --frozen --no-dev`, venv copied from the `runtime-deps`
 stage; no `uv`, no pytest/mcp/dev group) plus the application source: `agent/`, `acme/`,
-`llm/`, `storage/`, `config.py`, `logger.py`, `main.py`. A build-time import smoke test
+`storage/`, `config.py`, `logger.py`, `main.py`. A build-time import smoke test
 (`import main` and `main.py --help`) fails the build if any runtime module is missing
 from that list — add new top-level runtime modules to the `COPY` line in the Dockerfile.
 
-Optional extras (LLM provider, DNS provider) are not installed by default. Add
+Optional extras (DNS provider) are not installed by default. Add
 them at build time:
 
 ```bash
 docker build --target production \
-  --build-arg UV_EXTRAS="--extra llm-anthropic --extra dns-cloudflare" -t acme-agent .
+  --build-arg UV_EXTRAS="--extra dns-cloudflare" -t acme-agent .
 ```
 
 The `test-runner` stage still installs the dev group and runs `tests/test_unit_acme.py`
@@ -73,7 +73,6 @@ All other network traffic is **outbound-only**:
 | Direction | Destination | Purpose |
 |---|---|---|
 | Outbound | CA ACME API (Let's Encrypt, DigiCert, …) | Certificate issuance |
-| Outbound | LLM provider API (Anthropic, OpenAI, …) | Planner / reporter inference |
 | Inbound | Port 80 (transient) | ACME HTTP-01 challenge response |
 
 This means server owners can verify at a glance that the agent cannot act as a

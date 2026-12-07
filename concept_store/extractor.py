@@ -26,8 +26,6 @@ _SOURCE_FILES = [
     "agent/graph.py",
     "agent/revocation_graph.py",
     "agent/state.py",
-    "agent/prompts.py",
-    "llm/factory.py",
     "agent/nodes/base.py",
     "agent/nodes/registry.py",
     "agent/nodes/router.py",
@@ -55,7 +53,7 @@ _INSTRUCTIONS = """
 Analyze the codebase above and extract architectural concepts.
 
 For each logical unit (file or coherent subsystem), return one JSON object with:
-  - name: unique kebab-case slug (e.g. "planner-llm-vs-deterministic-dispatch")
+  - name: unique kebab-case slug (e.g. "renewal-planner-deterministic")
   - module: source file path (e.g. "agent/nodes/planner.py")
   - description: what this module/concept does architecturally (1-3 sentences)
   - invariants: list of strings — constraints that must always hold

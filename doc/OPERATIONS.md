@@ -73,6 +73,5 @@ Setup: [HTTP_CHALLENGE_CONFIGURATION.md](HTTP_CHALLENGE_CONFIGURATION.md). Short
 |---|---|
 | How a run works | [HOW_IT_WORKS.md](HOW_IT_WORKS.md) |
 | Source layout | [PROJECT_STRUCTURE.md](PROJECT_STRUCTURE.md) |
-| LLM nodes and providers | [LLM_NODES.md](LLM_NODES.md) |
 | Design principles and rationale (kept current) | [design/](design/DESIGN_PRINCIPLES.md) |
 | Historical plans and analyses (not maintained) | [history/](history/) |

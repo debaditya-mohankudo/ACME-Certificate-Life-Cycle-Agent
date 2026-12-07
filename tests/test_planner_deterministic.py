@@ -250,3 +250,16 @@ def test_no_llm_messages_returned():
     result = RenewalPlannerNode().run(state)
 
     assert result["messages"] == []
+
+
+def test_leftover_llm_settings_in_env_are_ignored(monkeypatch):
+    """An operator's old .env must neither stop startup nor change the planner."""
+    from config import Settings
+
+    monkeypatch.setenv("LLM_DISABLED", "false")
+    monkeypatch.setenv("LLM_PROVIDER", "anthropic")
+
+    settings = Settings()
+
+    assert not hasattr(settings, "LLM_DISABLED")
+    assert not hasattr(settings, "LLM_PROVIDER")

@@ -84,9 +84,9 @@ class AgentState(TypedDict):
     acme_account_url: Optional[str]   # Cached after first registration
     current_nonce: Optional[str]      # Last-used ACME nonce (refreshed each request)
 
-    # ── LLM reasoning ──────────────────────────────────────────────────────
+    # ── Planning and error handling ────────────────────────────────────────
     messages: Annotated[List[_BaseMessage], add_messages]
-    renewal_plan: Optional[str]       # LLM's JSON renewal strategy
+    renewal_plan: Optional[str]       # Human-readable summary of the renewal plan
     error_analysis: Optional[str]     # Human-readable failure summary (prose, not JSON — read error_action for routing)
     error_action: Optional[str]       # "retry" | "skip" | "abort" — set by error_handler, read directly by error_action_router
     failure_kind: Optional[str]       # None | "retryable" | "non_retryable" — set by agent/nodes/failure_boundary.py on a per-domain failure, cleared by error_handler

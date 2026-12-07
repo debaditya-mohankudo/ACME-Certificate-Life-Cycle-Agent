@@ -67,7 +67,7 @@ async def _run(args: argparse.Namespace) -> int:
 
             print("[OK] connected to MCP server")
             print(f"[OK] tools available: {sorted(available_tools)}")
-            print(f"[OK] health provider={health.get('provider')} llm_provider={health.get('llm_provider')}")
+            print(f"[OK] health provider={health.get('provider')}")
 
             if args.run_renew:
                 renew_args: dict[str, Any] = {"checkpoint": args.checkpoint}

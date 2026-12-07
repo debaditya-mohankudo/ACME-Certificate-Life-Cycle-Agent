@@ -30,7 +30,6 @@ This document captures the implementation details added to expose this project a
    - Returns non-secret readiness metadata:
      - `provider`
      - `acme_directory`
-     - `llm_provider`
      - `challenge_mode`
      - `managed_domain_count`
      - `warnings`

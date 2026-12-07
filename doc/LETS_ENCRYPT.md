@@ -15,7 +15,6 @@ Let's Encrypt staging issues certificates that are **not browser-trusted** but e
 ```dotenv
 CA_PROVIDER=letsencrypt_staging
 MANAGED_DOMAINS=api.example.com,shop.example.com
-ANTHROPIC_API_KEY=sk-ant-...
 ```
 
 ```bash
@@ -29,7 +28,6 @@ Once staging works end-to-end, switch to production with a single config change:
 ```dotenv
 CA_PROVIDER=letsencrypt
 MANAGED_DOMAINS=api.example.com,shop.example.com
-ANTHROPIC_API_KEY=sk-ant-...
 ```
 
 ```bash

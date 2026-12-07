@@ -46,12 +46,12 @@ Quick reference table of all supported features, test coverage, and configuratio
 
 | Feature | Status | Setup Doc | Config | Test Coverage | Notes |
 |---------|--------|-----------|--------|---|---|
-| **Renewal Planner (LLM)** | ✅ Production | [LLM_NODES.md](../LLM_NODES.md) | `LLM_PROVIDER` + `LLM_MODEL_PLANNER` | ✅ Full | Classifies renewal priority |
-| **Error Handler (LLM)** | ✅ Production | [LLM_NODES.md](../LLM_NODES.md) | `LLM_PROVIDER` + `LLM_MODEL_ERROR_HANDLER` | ✅ Full | Decides retry/skip/abort |
-| **Reporter (LLM)** | ✅ Production | [LLM_NODES.md](../LLM_NODES.md) | `LLM_PROVIDER` + `LLM_MODEL_REPORTER` | ✅ Full | Generates summaries |
-| **Anthropic API** | ✅ Production | [llm/factory.py](../../llm/factory.py) | `LLM_PROVIDER=anthropic` + `ANTHROPIC_API_KEY` | ✅ Full | Default provider |
-| **OpenAI API** | ✅ Production | [llm/factory.py](../../llm/factory.py) | `LLM_PROVIDER=openai` + `OPENAI_API_KEY` | ✅ Full | Alternative provider |
-| **Ollama (Local)** | ✅ Production | [llm/factory.py](../../llm/factory.py) | `LLM_PROVIDER=ollama` + `OLLAMA_BASE_URL` | ✅ Full | No API key needed |
+| **Renewal Planner (LLM)** | ✅ Production | LLM_NODES.md (removed) | `LLM_PROVIDER` + `LLM_MODEL_PLANNER` | ✅ Full | Classifies renewal priority |
+| **Error Handler (LLM)** | ✅ Production | LLM_NODES.md (removed) | `LLM_PROVIDER` + `LLM_MODEL_ERROR_HANDLER` | ✅ Full | Decides retry/skip/abort |
+| **Reporter (LLM)** | ✅ Production | LLM_NODES.md (removed) | `LLM_PROVIDER` + `LLM_MODEL_REPORTER` | ✅ Full | Generates summaries |
+| **Anthropic API** | ✅ Production | llm/factory.py (removed) | `LLM_PROVIDER=anthropic` + `ANTHROPIC_API_KEY` | ✅ Full | Default provider |
+| **OpenAI API** | ✅ Production | llm/factory.py (removed) | `LLM_PROVIDER=openai` + `OPENAI_API_KEY` | ✅ Full | Alternative provider |
+| **Ollama (Local)** | ✅ Production | llm/factory.py (removed) | `LLM_PROVIDER=ollama` + `OLLAMA_BASE_URL` | ✅ Full | No API key needed |
 | **Planner Validation** | ✅ Production | [PLANNER_VALIDATION_TESTS.md](PLANNER_VALIDATION_TESTS.md) | Automatic | ✅ Full | Strips hallucinated domains |
 
 ---
