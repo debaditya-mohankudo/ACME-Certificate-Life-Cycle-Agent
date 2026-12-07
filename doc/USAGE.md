@@ -77,6 +77,14 @@ Use with `--domains` to scope the check to a subset:
 python main.py --expiring --domains api.example.com shop.example.com
 ```
 
+Ask for an explicit window instead of the configured threshold with `--expiring-within N` (N is an integer >= 1; it cannot be combined with `--expiring`):
+
+```bash
+python main.py --expiring-within 14
+```
+
+Add `--json` to either form for machine-readable output: one JSON object with sorted keys, `{"domains": [...], "within_days": N}`, printed even when the list is empty. `--json` is accepted only with the expiring queries; `--domain-status` already prints one JSON object per line.
+
 `--expiring-in-30-days` is a deprecated alias for `--expiring`: it logs a warning and uses the configured threshold, not a fixed 30 days.
 
 ## Check status for specific domains

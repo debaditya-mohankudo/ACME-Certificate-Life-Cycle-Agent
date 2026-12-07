@@ -383,18 +383,22 @@
         "Query commands are safe to call repeatedly with no side effects"
       ],
       "created_at": "2026-07-03T22:48:21.988493+00:00",
-      "description": "CLI entry point distinguishes state-changing commands (--once, --schedule, --revoke-cert) from strictly read-only query commands (--expiring, --domain-status) that never issue/renew/revoke certs. --expiring-in-30-days is a deprecated alias of --expiring. Both queries use RENEWAL_THRESHOLD_DAYS, not a fixed 30. The action flags are one mutually exclusive argparse group: combining them is a usage error (exit 1).",
+      "description": "CLI entry point distinguishes state-changing commands (--once, --schedule, --revoke-cert) from strictly read-only query commands (--expiring, --expiring-within N, --domain-status) that never issue/renew/revoke certs. --expiring-in-30-days is a deprecated alias of --expiring. --expiring uses RENEWAL_THRESHOLD_DAYS; --expiring-within N uses an explicit window (N >= 1). The action flags are one mutually exclusive argparse group: combining them is a usage error (exit 1).",
       "evidence": [
         "main.py",
         "main.py:run_scheduled",
         "main.py:list_domains_expiring_within",
         "main.py:generate_test_cert",
-        "main.py:get_domain_statuses"
+        "main.py:get_domain_statuses",
+        "tests/test_cli_overrides.py:test_cli_expiring_within_uses_explicit_window_not_threshold",
+        "tests/test_cli_overrides.py:test_cli_expiring_json_is_one_sorted_object"
       ],
       "invariants": [
-        "--expiring, its deprecated alias --expiring-in-30-days, and --domain-status never mutate cert store or contact ACME servers"
+        "--expiring, its deprecated alias --expiring-in-30-days, and --domain-status never mutate cert store or contact ACME servers",
+        "--json is accepted only with the expiring queries (otherwise a usage error, exit 1) and prints one sort_keys object {domains, within_days}, including when the list is empty",
+        "--expiring-within N queries with exactly N days, never RENEWAL_THRESHOLD_DAYS"
       ],
-      "last_validated": "2026-12-07T09:09:41.585974+00:00",
+      "last_validated": "2026-12-07T09:11:46.325342+00:00",
       "module": "main.py",
       "name": "cli-readonly-query-commands",
       "related": [
@@ -1126,6 +1130,6 @@
     "extracted_at": "2026-07-04T03:55:16.785719+00:00",
     "last_reviewed": "2026-07-14T23:01:26.831965+00:00",
     "note": "validated at 537226e0c7be97d19517385e35523d0b6158c5c4; deep-corrected evidence for config.py/main.py/scanner.py/storage.py-derived concepts (drifted line ranges from AcmeConfig/SpiffeConfig split + CLI additions), fast-path bumped last_validated for concepts whose module had zero commits since prior extraction commit 4d79b09a1a0699e9807113c883511f6001034b73",
-    "updated_at": "2026-12-07T09:09:41.586051+00:00"
+    "updated_at": "2026-12-07T09:11:46.325411+00:00"
   }
 }

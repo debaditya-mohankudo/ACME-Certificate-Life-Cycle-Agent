@@ -7,6 +7,7 @@ Usage:
   python main.py --once --checkpoint    # Run with MemorySaver checkpointing
   python main.py --domains a.com b.com  # Override managed domains for this run
   python main.py --expiring  # Query-only: list domains within RENEWAL_THRESHOLD_DAYS of expiry (no renewals)
+  python main.py --expiring-within 14 --json  # Query-only: explicit window, machine-readable output
   python main.py --domain-status my.local  # Query-only: print status for one or more domains (no renewals)
   python main.py --generate-test-cert example.com --days 90  # Generate self-signed test cert for 90 days
 
@@ -569,6 +570,17 @@ def apply_runtime_settings_overrides(
 # ── CLI ───────────────────────────────────────────────────────────────────────
 
 
+def _positive_int(value: str) -> int:
+    """argparse type for day windows: an integer >= 1 (0 or negative is a usage error)."""
+    try:
+        number = int(value)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"invalid int value: {value!r}") from None
+    if number < 1:
+        raise argparse.ArgumentTypeError(f"must be >= 1, got {number}")
+    return number
+
+
 def main() -> None:
     suppress_core_dumps()
 
@@ -583,6 +595,7 @@ Examples:
   python main.py --once --ca-provider custom --acme-directory-url https://localhost:14000/dir
   python main.py --once --checkpoint
   python main.py --expiring
+  python main.py --expiring-within 14 --json
   python main.py --domain-status my.local api.example.com
   python main.py --revoke-cert example.com api.example.com
   python main.py --revoke-cert example.com --reason 4
@@ -674,6 +687,22 @@ Exit codes (--once and --revoke-cert):
              "(RENEWAL_THRESHOLD_DAYS) of expiry; query-only",
     )
     actions.add_argument(
+        "--expiring-within",
+        dest="expiring_within",
+        type=_positive_int,
+        metavar="N",
+        help="Print domains whose certificates expire within N days (N >= 1); "
+             "query-only. Unlike --expiring, the window is explicit, not "
+             "RENEWAL_THRESHOLD_DAYS",
+    )
+    parser.add_argument(
+        "--json",
+        action="store_true",
+        help="With --expiring, --expiring-in-30-days or --expiring-within: print one "
+             "JSON object {\"domains\": [...], \"within_days\": N} instead of "
+             "plain lines",
+    )
+    actions.add_argument(
         "--expiring-in-30-days",
         dest="expiring_in_30_days",
         action="store_true",
@@ -728,6 +757,7 @@ Exit codes (--once and --revoke-cert):
             or bool(parsed_args.approve_revocation)
             or parsed_args.run_revocations
             or parsed_args.expiring
+            or parsed_args.expiring_within is not None
             or parsed_args.expiring_in_30_days
             or bool(parsed_args.domain_status)
             or bool(parsed_args.generate_test_cert)
@@ -736,6 +766,13 @@ Exit codes (--once and --revoke-cert):
     if not _has_selected_action(args):
         parser.print_help()
         sys.exit(EXIT_STARTUP_ERROR)
+
+    # --json only shapes the expiring queries; accepting it elsewhere would be
+    # a silently ignored flag.
+    if args.json and not (
+        args.expiring or args.expiring_within is not None or args.expiring_in_30_days
+    ):
+        parser.error("--json applies only to --expiring and --expiring-within")
 
     optional_finalize_params = None
     if args.optional_keys:
@@ -767,9 +804,14 @@ Exit codes (--once and --revoke-cert):
 
         if args.expiring_in_30_days:
             log.warning("--expiring-in-30-days is deprecated; use --expiring")
-        days = config.settings.RENEWAL_THRESHOLD_DAYS
+        if args.expiring_within is not None:
+            days = args.expiring_within
+        else:
+            days = config.settings.RENEWAL_THRESHOLD_DAYS
         expiring_domains = list_domains_expiring_within(days=days, domains=args.domains)
-        if expiring_domains:
+        if args.json:
+            print(json.dumps({"domains": expiring_domains, "within_days": days}, sort_keys=True))
+        elif expiring_domains:
             print("\n".join(expiring_domains))
         else:
             print(f"No domains expiring within {days} days.")
@@ -838,7 +880,12 @@ Exit codes (--once and --revoke-cert):
     # ── Registry: maps CLI action to handler function ────────────────────────
     command_registry: dict[str, tuple[bool, Callable[[], None]]] = {
         "domain_status": (bool(args.domain_status), cmd_domain_status),
-        "expiring": (args.expiring or args.expiring_in_30_days, cmd_expiring),
+        "expiring": (
+            args.expiring
+            or args.expiring_within is not None
+            or args.expiring_in_30_days,
+            cmd_expiring,
+        ),
         "generate_test_cert": (bool(args.generate_test_cert), cmd_generate_test_cert),
         "revoke_cert": (bool(args.revoke_cert), cmd_revoke_cert),
         "plan_revocation": (bool(args.plan_revocation), cmd_plan_revocation),

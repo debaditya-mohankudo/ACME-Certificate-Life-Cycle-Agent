@@ -235,6 +235,89 @@ def test_cli_expiring_uses_threshold_and_domains_override(monkeypatch, capsys, f
     ]
 
 
+def _run_expiring(monkeypatch, argv, threshold=30, found=("b.example.com", "a.example.com")):
+    calls = []
+    monkeypatch.setattr(
+        config, "settings", SimpleNamespace(RENEWAL_THRESHOLD_DAYS=threshold), raising=False
+    )
+
+    def _fake_list(days, domains=None):
+        calls.append(days)
+        return list(found)
+
+    monkeypatch.setattr(main, "list_domains_expiring_within", _fake_list)
+    monkeypatch.setattr(main, "apply_runtime_settings_overrides", lambda **_: None)
+    monkeypatch.setattr(sys, "argv", ["main.py", *argv])
+    main.main()
+    return calls
+
+
+def test_cli_expiring_within_uses_explicit_window_not_threshold(monkeypatch, capsys):
+    calls = _run_expiring(monkeypatch, ["--expiring-within", "7"], threshold=30)
+
+    assert calls == [7]
+    assert capsys.readouterr().out.strip().splitlines() == ["b.example.com", "a.example.com"]
+
+
+def test_cli_expiring_within_empty_message_names_window(monkeypatch, capsys):
+    _run_expiring(monkeypatch, ["--expiring-within", "7"], found=())
+
+    assert capsys.readouterr().out.strip() == "No domains expiring within 7 days."
+
+
+@pytest.mark.parametrize(
+    "argv, days",
+    [
+        (["--expiring", "--json"], 21),
+        (["--expiring-in-30-days", "--json"], 21),
+        (["--expiring-within", "7", "--json"], 7),
+    ],
+)
+def test_cli_expiring_json_is_one_sorted_object(monkeypatch, capsys, argv, days):
+    calls = _run_expiring(monkeypatch, argv, threshold=21)
+
+    assert calls == [days]
+    assert capsys.readouterr().out == (
+        '{"domains": ["b.example.com", "a.example.com"], "within_days": %d}\n' % days
+    )
+
+
+def test_cli_expiring_json_with_no_domains_is_still_json(monkeypatch, capsys):
+    _run_expiring(monkeypatch, ["--expiring", "--json"], threshold=21, found=())
+
+    assert capsys.readouterr().out == '{"domains": [], "within_days": 21}\n'
+
+
+@pytest.mark.parametrize("bad", ["0", "-3", "abc"])
+def test_cli_expiring_within_rejects_non_positive_or_non_integer(monkeypatch, capsys, bad):
+    monkeypatch.setattr(sys, "argv", ["main.py", "--expiring-within", bad])
+
+    with pytest.raises(SystemExit) as exc:
+        main.main()
+
+    assert exc.value.code == main.EXIT_STARTUP_ERROR
+
+
+def test_cli_json_rejected_outside_expiring_queries(monkeypatch, capsys):
+    monkeypatch.setattr(sys, "argv", ["main.py", "--domain-status", "a.example.com", "--json"])
+
+    with pytest.raises(SystemExit) as exc:
+        main.main()
+
+    assert exc.value.code == main.EXIT_STARTUP_ERROR
+    assert "--json applies only to" in capsys.readouterr().err
+
+
+def test_cli_expiring_within_conflicts_with_expiring(monkeypatch, capsys):
+    monkeypatch.setattr(sys, "argv", ["main.py", "--expiring", "--expiring-within", "7"])
+
+    with pytest.raises(SystemExit) as exc:
+        main.main()
+
+    assert exc.value.code == main.EXIT_STARTUP_ERROR
+    assert "not allowed with argument" in capsys.readouterr().err
+
+
 def test_cli_applies_runtime_overrides_before_action(monkeypatch):
     order = []
 
