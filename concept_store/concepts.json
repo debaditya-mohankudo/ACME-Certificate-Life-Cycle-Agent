@@ -771,6 +771,29 @@
         "claude-cli-llm-provider-no-key-required"
       ]
     },
+    "renewal-graph-single-acme-topology": {
+      "confidence": 0.8,
+      "contracts": [
+        "build_graph(use_checkpointing) returns a compiled StateGraph over AgentState whose nodes all come from agent.nodes.registry.get_node",
+        "A retry from error_handler re-enters order_initializer for the SAME domain via retry_scheduler, never via pick_next_domain"
+      ],
+      "created_at": "2026-12-07T02:51:50.907356+00:00",
+      "description": "build_graph() wires one fixed ACME renewal topology (scanner -> planner -> account -> per-domain order/challenge/csr/finalize/download/store loop -> reporter). No config value selects a different node set; the only build-time option is use_checkpointing (MemorySaver).",
+      "evidence": [
+        "agent/graph.py:build_graph",
+        "agent/graph.py:_build_acme_graph",
+        "tests/test_retry_routing_graph.py",
+        "tests/test_models.py"
+      ],
+      "invariants": [
+        "Every path ends at summary_reporter -> END; a skip of the last domain routes to all_done, never to pick_next_domain on an empty queue",
+        "The graph topology does not depend on config.settings: agent/graph.py does not import config"
+      ],
+      "last_validated": "2026-12-07T02:51:50.907379+00:00",
+      "module": "agent/graph.py",
+      "name": "renewal-graph-single-acme-topology",
+      "related": []
+    },
     "retry-scheduler-backoff-gate": {
       "confidence": 0.8,
       "contracts": [
@@ -890,6 +913,6 @@
     "extracted_at": "2026-07-04T03:55:16.785719+00:00",
     "last_reviewed": "2026-07-14T23:01:26.831965+00:00",
     "note": "validated at 537226e0c7be97d19517385e35523d0b6158c5c4; deep-corrected evidence for config.py/main.py/scanner.py/storage.py-derived concepts (drifted line ranges from AcmeConfig/SpiffeConfig split + CLI additions), fast-path bumped last_validated for concepts whose module had zero commits since prior extraction commit 4d79b09a1a0699e9807113c883511f6001034b73",
-    "updated_at": "2026-12-07T02:35:47.814260+00:00"
+    "updated_at": "2026-12-07T02:51:50.907439+00:00"
   }
 }
