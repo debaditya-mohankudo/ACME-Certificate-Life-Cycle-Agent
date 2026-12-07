@@ -359,7 +359,10 @@ async def revoke_cert(
 
 @mcp.tool()
 async def expiring_in_30_days(domains: list[str] | None = None) -> dict[str, Any]:
-    """List domains whose current cert expires in 30 days or less (read-only, not serialized)."""
+    """List domains whose current cert expires in 30 days or less (read-only, not serialized).
+
+    Fixed 30-day window, unlike the CLI --expiring; use expiring_within for another window.
+    """
     try:
         import config
 

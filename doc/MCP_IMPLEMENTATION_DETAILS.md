@@ -37,6 +37,7 @@ This document captures the implementation details added to expose this project a
 
 2. `expiring_in_30_days(domains?: string[])`
   - No side effects.
+  - Fixed 30-day window (the CLI `--expiring` uses `RENEWAL_THRESHOLD_DAYS`; use `expiring_within` for another window).
   - Reuses `main.list_domains_expiring_within(days=30, ...)`.
   - Returns:
     - `window_days`

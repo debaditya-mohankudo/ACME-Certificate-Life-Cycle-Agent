@@ -332,7 +332,7 @@
         "Query commands are safe to call repeatedly with no side effects"
       ],
       "created_at": "2026-07-03T22:48:21.988493+00:00",
-      "description": "CLI entry point distinguishes state-changing commands (--once, --schedule, --revoke-cert) from strictly read-only query commands (--expiring-in-30-days, --domain-status) that never issue/renew/revoke certs.",
+      "description": "CLI entry point distinguishes state-changing commands (--once, --schedule, --revoke-cert) from strictly read-only query commands (--expiring, --domain-status) that never issue/renew/revoke certs. --expiring-in-30-days is a deprecated alias of --expiring. Both queries use RENEWAL_THRESHOLD_DAYS, not a fixed 30. The action flags are one mutually exclusive argparse group: combining them is a usage error (exit 1).",
       "evidence": [
         "main.py",
         "main.py:run_scheduled",

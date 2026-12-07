@@ -24,7 +24,7 @@ class _DomainStatusApp(App):
 async def test_domain_status_screen_populates_table_for_missing_certs(monkeypatch, tmp_path):
     fake_settings = SimpleNamespace(
         MANAGED_DOMAINS=["a.example.com", "b.example.com"],
-        CERT_STORE_PATH=str(tmp_path),  # empty dir -> both domains "missing"
+        CERT_STORE_PATH=str(tmp_path), RENEWAL_THRESHOLD_DAYS=30,  # empty dir -> both domains "missing"
     )
     monkeypatch.setattr(ds_module.config, "settings", fake_settings)
 
@@ -37,7 +37,7 @@ async def test_domain_status_screen_populates_table_for_missing_certs(monkeypatc
 
 @pytest.mark.asyncio
 async def test_domain_status_screen_empty_managed_domains_no_crash(monkeypatch, tmp_path):
-    fake_settings = SimpleNamespace(MANAGED_DOMAINS=[], CERT_STORE_PATH=str(tmp_path))
+    fake_settings = SimpleNamespace(MANAGED_DOMAINS=[], CERT_STORE_PATH=str(tmp_path), RENEWAL_THRESHOLD_DAYS=30)
     monkeypatch.setattr(ds_module.config, "settings", fake_settings)
 
     app = _DomainStatusApp()
@@ -86,7 +86,7 @@ async def test_domain_status_screen_shows_issuer_column(monkeypatch, tmp_path):
 
     fake_settings = SimpleNamespace(
         MANAGED_DOMAINS=["issuer.example.com"],
-        CERT_STORE_PATH=str(tmp_path),
+        CERT_STORE_PATH=str(tmp_path), RENEWAL_THRESHOLD_DAYS=30,
     )
     monkeypatch.setattr(ds_module.config, "settings", fake_settings)
 
@@ -101,7 +101,7 @@ async def test_domain_status_screen_shows_issuer_column(monkeypatch, tmp_path):
 
 @pytest.mark.asyncio
 async def test_domain_status_screen_refresh_action_no_crash(monkeypatch, tmp_path):
-    fake_settings = SimpleNamespace(MANAGED_DOMAINS=["a.example.com"], CERT_STORE_PATH=str(tmp_path))
+    fake_settings = SimpleNamespace(MANAGED_DOMAINS=["a.example.com"], CERT_STORE_PATH=str(tmp_path), RENEWAL_THRESHOLD_DAYS=30)
     monkeypatch.setattr(ds_module.config, "settings", fake_settings)
 
     app = _DomainStatusApp()

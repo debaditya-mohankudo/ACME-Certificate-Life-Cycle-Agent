@@ -6,12 +6,12 @@ Usage:
   python main.py --schedule             # Run on the configured schedule (default 06:00 UTC)
   python main.py --once --checkpoint    # Run with MemorySaver checkpointing
   python main.py --domains a.com b.com  # Override managed domains for this run
-  python main.py --expiring-in-30-days  # Query-only: list domains with certs expiring in <= 30 days (no renewals)
+  python main.py --expiring  # Query-only: list domains within RENEWAL_THRESHOLD_DAYS of expiry (no renewals)
   python main.py --domain-status my.local  # Query-only: print status for one or more domains (no renewals)
   python main.py --generate-test-cert example.com --days 90  # Generate self-signed test cert for 90 days
 
 These CLI commands are read-only unless explicitly documented otherwise; in particular,
-the --expiring-in-30-days and --domain-status options never perform certificate issuance,
+the --expiring and --domain-status options never perform certificate issuance,
 renewal, revocation, or other state-changing operations.
 
 The --generate-test-cert option generates a self-signed certificate (does not contact ACME servers).
@@ -27,6 +27,7 @@ Exit codes for --once and --revoke-cert (what cron, systemd timers and Kubernete
 from __future__ import annotations
 
 import argparse
+import json
 import sys
 from typing import Any, Callable, NoReturn
 
@@ -320,7 +321,7 @@ def get_domain_statuses(
             days_until_expiry = fs.days_until_expiry(expiry)
             if days_until_expiry < 0:
                 status = "expired"
-            elif days_until_expiry <= 30:
+            elif days_until_expiry <= effective_settings.RENEWAL_THRESHOLD_DAYS:
                 status = "expiring_soon"
             else:
                 status = "valid"
@@ -444,7 +445,7 @@ Examples:
   python main.py --once --domains api.example.com shop.example.com
   python main.py --once --ca-provider custom --acme-directory-url https://localhost:14000/dir
   python main.py --once --checkpoint
-  python main.py --expiring-in-30-days
+  python main.py --expiring
   python main.py --domain-status my.local api.example.com
   python main.py --revoke-cert example.com api.example.com
   python main.py --revoke-cert example.com --reason 4
@@ -455,22 +456,26 @@ Exit codes (--once and --revoke-cert):
   2  one or more domains failed to renew (or to revoke)
         """,
     )
-    parser.add_argument(
+    # One primary action per invocation. Before this group, `--once
+    # --domain-status x` ran only the query (registry order) and exited 0,
+    # silently skipping the renewal the operator asked for.
+    actions = parser.add_mutually_exclusive_group()
+    actions.add_argument(
         "--once",
         action="store_true",
         help="Run one renewal cycle immediately and exit",
     )
-    parser.add_argument(
+    actions.add_argument(
         "--schedule",
         action="store_true",
         help="Run on the configured daily schedule (SCHEDULE_TIME in .env)",
     )
-    parser.add_argument(
+    actions.add_argument(
         "--tui",
         action="store_true",
         help="Launch the interactive terminal UI (requires: uv sync --extra tui)",
     )
-    parser.add_argument(
+    actions.add_argument(
         "--revoke-cert",
         nargs="+",
         metavar="DOMAIN",
@@ -494,12 +499,19 @@ Exit codes (--once and --revoke-cert):
         action="store_true",
         help="Enable MemorySaver checkpointing for resumable runs",
     )
-    parser.add_argument(
-        "--expiring-in-30-days",
+    actions.add_argument(
+        "--expiring",
         action="store_true",
-        help="Print domains whose existing certificates expire in 30 days or less",
+        help="Print domains whose certificates are within the renewal threshold "
+             "(RENEWAL_THRESHOLD_DAYS) of expiry; query-only",
     )
-    parser.add_argument(
+    actions.add_argument(
+        "--expiring-in-30-days",
+        dest="expiring_in_30_days",
+        action="store_true",
+        help="Deprecated alias for --expiring (uses RENEWAL_THRESHOLD_DAYS, not a fixed 30)",
+    )
+    actions.add_argument(
         "--domain-status",
         nargs="+",
         metavar="DOMAIN",
@@ -522,7 +534,7 @@ Exit codes (--once and --revoke-cert):
         help="Extra CA-specific finalize params as key:value pairs, "
              "validated against the current CA's whitelist",
     )
-    parser.add_argument(
+    actions.add_argument(
         "--generate-test-cert",
         metavar="DOMAIN",
         help="Generate a self-signed test certificate for the specified domain",
@@ -544,6 +556,7 @@ Exit codes (--once and --revoke-cert):
             or parsed_args.schedule
             or parsed_args.tui
             or parsed_args.revoke_cert
+            or parsed_args.expiring
             or parsed_args.expiring_in_30_days
             or bool(parsed_args.domain_status)
             or bool(parsed_args.generate_test_cert)
@@ -575,15 +588,20 @@ Exit codes (--once and --revoke-cert):
         """Handler: print certificate status for specified domains."""
         statuses = get_domain_statuses(args.domain_status)
         for item in statuses:
-            print(item)
+            print(json.dumps(item, sort_keys=True))
 
-    def cmd_expiring_in_30_days() -> None:
-        """Handler: list domains expiring within 30 days."""
-        expiring_domains = list_domains_expiring_within(days=30, domains=args.domains)
+    def cmd_expiring() -> None:
+        """Handler: list domains within the renewal threshold of expiry."""
+        import config
+
+        if args.expiring_in_30_days:
+            log.warning("--expiring-in-30-days is deprecated; use --expiring")
+        days = config.settings.RENEWAL_THRESHOLD_DAYS
+        expiring_domains = list_domains_expiring_within(days=days, domains=args.domains)
         if expiring_domains:
             print("\n".join(expiring_domains))
         else:
-            print("No domains expiring within 30 days.")
+            print(f"No domains expiring within {days} days.")
     
     def cmd_generate_test_cert() -> None:
         """Handler: generate a self-signed test certificate."""
@@ -635,7 +653,7 @@ Exit codes (--once and --revoke-cert):
     # ── Registry: maps CLI action to handler function ────────────────────────
     command_registry: dict[str, tuple[bool, Callable[[], None]]] = {
         "domain_status": (bool(args.domain_status), cmd_domain_status),
-        "expiring_in_30_days": (args.expiring_in_30_days, cmd_expiring_in_30_days),
+        "expiring": (args.expiring or args.expiring_in_30_days, cmd_expiring),
         "generate_test_cert": (bool(args.generate_test_cert), cmd_generate_test_cert),
         "revoke_cert": (bool(args.revoke_cert), cmd_revoke_cert),
         "once": (args.once, cmd_once),

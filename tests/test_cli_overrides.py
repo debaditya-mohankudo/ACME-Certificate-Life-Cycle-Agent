@@ -109,7 +109,7 @@ def test_get_domain_statuses_classifies_domains(monkeypatch):
     original_settings = config.settings
 
     try:
-        config.settings = SimpleNamespace(CERT_STORE_PATH="/tmp/certs")
+        config.settings = SimpleNamespace(CERT_STORE_PATH="/tmp/certs", RENEWAL_THRESHOLD_DAYS=30)
 
         class FakeExpiry:
             def __init__(self, value: str):
@@ -196,13 +196,17 @@ def test_cli_domain_status_prints_results(monkeypatch, capsys):
     assert received_domains == ["a.example.com", "b.example.com"]
     stdout = capsys.readouterr().out.strip().splitlines()
     assert stdout == [
-        "{'domain': 'a.example.com', 'status': 'valid'}",
-        "{'domain': 'b.example.com', 'status': 'expired'}",
+        '{"domain": "a.example.com", "status": "valid"}',
+        '{"domain": "b.example.com", "status": "expired"}',
     ]
 
 
-def test_cli_expiring_in_30_days_uses_domains_override(monkeypatch, capsys):
+@pytest.mark.parametrize("flag", ["--expiring", "--expiring-in-30-days"])
+def test_cli_expiring_uses_threshold_and_domains_override(monkeypatch, capsys, flag):
     calls = []
+    monkeypatch.setattr(
+        config, "settings", SimpleNamespace(RENEWAL_THRESHOLD_DAYS=21), raising=False
+    )
 
     def _fake_list(days, domains=None):
         calls.append((days, domains))
@@ -215,7 +219,7 @@ def test_cli_expiring_in_30_days_uses_domains_override(monkeypatch, capsys):
         "argv",
         [
             "main.py",
-            "--expiring-in-30-days",
+            flag,
             "--domains",
             "a.example.com",
             "b.example.com",
@@ -224,7 +228,7 @@ def test_cli_expiring_in_30_days_uses_domains_override(monkeypatch, capsys):
 
     main.main()
 
-    assert calls == [(30, ["a.example.com", "b.example.com"])]
+    assert calls == [(21, ["a.example.com", "b.example.com"])]
     assert capsys.readouterr().out.strip().splitlines() == [
         "b.example.com",
         "a.example.com",
@@ -310,6 +314,7 @@ def test_cli_help_contains_all_supported_flags(monkeypatch, capsys):
         "--reason",
         "--domains",
         "--checkpoint",
+        "--expiring",
         "--expiring-in-30-days",
         "--domain-status",
         "--ca-provider",
@@ -434,3 +439,33 @@ def test_cli_tui_missing_extra_exits_cleanly(monkeypatch):
     assert exc.value.code == 1
 
 
+
+
+def test_cli_rejects_combined_actions(monkeypatch, capsys):
+    """--once plus a query flag used to run only the query and exit 0."""
+    monkeypatch.setattr(sys, "argv", ["main.py", "--once", "--domain-status", "a.example.com"])
+
+    with pytest.raises(SystemExit) as exc:
+        main.main()
+
+    assert exc.value.code == main.EXIT_STARTUP_ERROR == 1
+    assert "not allowed with argument" in capsys.readouterr().err
+
+
+def test_get_domain_statuses_uses_renewal_threshold(monkeypatch):
+    monkeypatch.setattr("storage.filesystem.read_cert_pem", lambda path, domain: "pem")
+    monkeypatch.setattr("storage.filesystem.parse_expiry", lambda pem: _Expiry())
+    monkeypatch.setattr("storage.filesystem.days_until_expiry", lambda expiry: 40)
+    monkeypatch.setattr("storage.filesystem.parse_issuer", lambda pem: "ca")
+
+    def status(threshold):
+        settings = SimpleNamespace(CERT_STORE_PATH="/tmp/certs", RENEWAL_THRESHOLD_DAYS=threshold)
+        return main.get_domain_statuses(["a.example.com"], settings=settings)[0]["status"]
+
+    assert status(30) == "valid"
+    assert status(45) == "expiring_soon"
+
+
+class _Expiry:
+    def isoformat(self) -> str:
+        return "2027-01-01T00:00:00+00:00"
