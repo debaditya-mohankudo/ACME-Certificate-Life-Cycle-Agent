@@ -2,9 +2,7 @@
 
 ## See also
 
-- Wiki home: [WIKI_HOME.md](WIKI_HOME.md)
-- Architecture hub: [WIKI_ARCHITECTURE.md](WIKI_ARCHITECTURE.md)
-- LLM nodes: [LLM_NODES.md](LLM_NODES.md)
+- LLM nodes: [LLM_NODES.md](../LLM_NODES.md)
 - Design principles: [DESIGN_PRINCIPLES.md](DESIGN_PRINCIPLES.md)
 
 **Date:** 2026-02-21
@@ -339,7 +337,7 @@ This means:
 
 ## Related Documents
 
-- [`ACME_AGENT_PLAN.md`](ACME_AGENT_PLAN.md) — Agent architecture overview
-- [`agent/nodes/planner.py`](../agent/nodes/planner.py) — Implementation
-- [`agent/prompts.py`](../agent/prompts.py) — Prompt templates
-- [`TEST_RESULTS.md`](../TEST_RESULTS.md) — Planner validation tests
+- [`ACME_AGENT_PLAN.md`](../history/ACME_AGENT_PLAN.md) — Agent architecture overview
+- [`agent/nodes/planner.py`](../../agent/nodes/planner.py) — Implementation
+- [`agent/prompts.py`](../../agent/prompts.py) — Prompt templates
+- [`PLANNER_VALIDATION_TESTS.md`](../history/PLANNER_VALIDATION_TESTS.md) — Planner validation tests

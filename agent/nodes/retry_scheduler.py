@@ -23,7 +23,7 @@ Design rationale:
   - Testable in isolation
   - Future: can be converted to async (await asyncio.sleep)
 
-See: doc/DESIGN_ASYNC_SCHEDULER_PLAN.md
+See: doc/history/DESIGN_ASYNC_SCHEDULER_PLAN.md
 """
 from __future__ import annotations
 

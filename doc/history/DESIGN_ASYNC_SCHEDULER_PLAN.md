@@ -4,7 +4,7 @@
 
 - Wiki home: [WIKI_HOME.md](WIKI_HOME.md)
 - Architecture hub: [WIKI_ARCHITECTURE.md](WIKI_ARCHITECTURE.md)
-- Design principles: [DESIGN_PRINCIPLES.md](DESIGN_PRINCIPLES.md)
+- Design principles: [DESIGN_PRINCIPLES.md](../design/DESIGN_PRINCIPLES.md)
 
 **Date:** 2026-02-21
 **Status:** Phase 3 Implemented (Phases 1-2 complete; Phase 4-5 roadmap)
@@ -580,5 +580,5 @@ async def test_parallel_domain_retry():
 ## Related Documents
 
 - [`DESIGN_BACKOFF_INTEGRATION_ANALYSIS.md`](DESIGN_BACKOFF_INTEGRATION_ANALYSIS.md) — Current design analysis
-- [`DESIGN_NONCE_MANAGEMENT_STRATEGY.md`](DESIGN_NONCE_MANAGEMENT_STRATEGY.md) — Nonce handling for async
-- [`DESIGN_STATEFUL_CLIENT_ANALYSIS.md`](DESIGN_STATEFUL_CLIENT_ANALYSIS.md) — Why keep client stateless
+- [`DESIGN_NONCE_MANAGEMENT_STRATEGY.md`](../design/DESIGN_NONCE_MANAGEMENT_STRATEGY.md) — Nonce handling for async
+- [`DESIGN_STATEFUL_CLIENT_ANALYSIS.md`](../design/DESIGN_STATEFUL_CLIENT_ANALYSIS.md) — Why keep client stateless

@@ -5,8 +5,6 @@ Each principle is a deliberate trade-off, documented with rationale and a link t
 
 ## See also
 
-- Wiki home: [WIKI_HOME.md](WIKI_HOME.md)
-- Architecture hub: [WIKI_ARCHITECTURE.md](WIKI_ARCHITECTURE.md)
 - Protocol pattern rationale: [DESIGN_PROTOCOL_PATTERN.md](DESIGN_PROTOCOL_PATTERN.md)
 - RFC compliance mapping: [RFC_COMPLIANCE.md](RFC_COMPLIANCE.md)
 
@@ -104,7 +102,7 @@ The `error_handler` node decides *whether* to retry and *when* (sets `retry_not_
 
 **Why:** Mixing backoff sleep into ACME nodes makes them untestable without real time delays, unobservable in LangGraph traces, and impossible to interrupt cleanly. Separation means each node is a pure function of state, and the scheduler can be swapped for an async version without touching protocol code.
 
-→ Full analysis: [DESIGN_BACKOFF_INTEGRATION_ANALYSIS.md](DESIGN_BACKOFF_INTEGRATION_ANALYSIS.md)
+→ Full analysis: [DESIGN_BACKOFF_INTEGRATION_ANALYSIS.md](../history/DESIGN_BACKOFF_INTEGRATION_ANALYSIS.md)
 
 ---
 
@@ -114,7 +112,7 @@ Every PEM file write (cert, key, chain, metadata) uses the pattern: write to tem
 
 **Why:** A crash during a plain `write_text()` call leaves a truncated, corrupt file in place. The old file is gone. The atomic rename means a crash at any point leaves either the old file intact or the new file complete — never a partial state visible to readers.
 
-→ Full analysis: [CERTIFICATE_STORAGE.md — Atomic Writes](CERTIFICATE_STORAGE.md#atomic-writes-for-data-safety)
+→ Full analysis: [CERTIFICATE_STORAGE.md — Atomic Writes](../CERTIFICATE_STORAGE.md#atomic-writes-for-data-safety)
 
 ---
 
@@ -124,7 +122,7 @@ The ACME account private key is loaded from disk at the node that needs it and n
 
 **Why:** LangGraph state can be persisted to LangSmith traces, database checkpoints, and log output. A private key in state would leak into all of these surfaces. The key lives at `ACCOUNT_KEY_PATH`, is read at the `acme_account_setup` node, used in-memory, and discarded. No risk of accidental exposure.
 
-→ See: [CLAUDE.md — State & Security](../CLAUDE.md)
+→ See: [CLAUDE.md — State & Security](../../CLAUDE.md)
 
 ---
 
@@ -144,7 +142,7 @@ All CA-specific behavior (directory URL, EAB requirement, key format) is isolate
 
 **Why:** Provider-specific branches in business logic make nodes harder to test in isolation, create hidden dependencies, and cause subtle bugs when a new provider is added. The factory pattern means adding a new CA or LLM provider requires changing exactly two files (`acme/client.py`, `llm/factory.py`) and zero node files.
 
-→ See: [acme/client.py](../acme/client.py), [llm/factory.py](../llm/factory.py)
+→ See: [acme/client.py](../../acme/client.py), [llm/factory.py](../../llm/factory.py)
 
 ---
 
@@ -154,7 +152,7 @@ Every node that makes a network call is a named node in the LangGraph graph. No 
 
 **Why:** Named nodes appear in LangSmith traces, checkpoint history, and interrupt/resume boundaries. A network call hidden in a helper function is invisible to the graph — it can't be interrupted, observed, or retried independently. The graph topology *is* the program's visible behavior.
 
-→ See: [HOW_IT_WORKS.md](HOW_IT_WORKS.md), [agent/graph.py](../agent/graph.py)
+→ See: [HOW_IT_WORKS.md](../HOW_IT_WORKS.md), [agent/graph.py](../../agent/graph.py)
 
 ---
 
@@ -168,7 +166,7 @@ The `certificate_scanner` node optionally detects which CA issued an existing ce
 
 **Mismatch warning:** When `CA_PROVIDER=custom` and the detected CA differs from `"custom"`, a `WARNING` is logged advising the operator to update `CA_PROVIDER`. Let's Encrypt production and staging are treated as equivalent (both report `"letsencrypt"` in the issuer O field). No action is taken — the configured CA always governs renewal.
 
-→ See: [acme/ca_detection.py](../acme/ca_detection.py), [agent/nodes/scanner.py](../agent/nodes/scanner.py)
+→ See: [acme/ca_detection.py](../../acme/ca_detection.py), [agent/nodes/scanner.py](../../agent/nodes/scanner.py)
 
 ---
 
@@ -235,7 +233,7 @@ LangGraph requires names at registration time: `add_node("name", callable)`. The
 - `tests/test_node_parity.py` validates function wrapper → class delegation
 - Checkpoint tests mock callable classes by patching constructors
 
-→ See: [doc/DESIGN_PROTOCOL_PATTERN.md](DESIGN_PROTOCOL_PATTERN.md), [agent/nodes/base.py](../agent/nodes/base.py), [tests/test_node_base.py](../tests/test_node_base.py), [tests/test_node_parity.py](../tests/test_node_parity.py)
+→ See: [doc/DESIGN_PROTOCOL_PATTERN.md](DESIGN_PROTOCOL_PATTERN.md), [agent/nodes/base.py](../../agent/nodes/base.py), [tests/test_node_base.py](../../tests/test_node_base.py), [tests/test_node_parity.py](../../tests/test_node_parity.py)
 
 ---
 
@@ -247,7 +245,7 @@ Certificate revocation uses a dedicated LangGraph state machine (`agent/revocati
 
 **No retry logic:** Revocation failures (404 Not Found, 403 Unauthorized) are logged and the loop continues (best-effort). Unlike renewal, which retries transient errors, revocation failures typically indicate protocol or policy violations that retrying won't fix.
 
-→ See: [agent/revocation_graph.py](../agent/revocation_graph.py), [agent/nodes/revoker.py](../agent/nodes/revoker.py), [main.py](../main.py) (`run_revocation()`)
+→ See: [agent/revocation_graph.py](../../agent/revocation_graph.py), [agent/nodes/revoker.py](../../agent/nodes/revoker.py), [main.py](../../main.py) (`run_revocation()`)
 
 ---
 

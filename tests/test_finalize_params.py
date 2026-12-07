@@ -1,7 +1,7 @@
 """
 CI-only invariants for the CA-specific finalize payload extension point.
 
-See doc/DESIGN_CA_FINALIZE_PARAM_CUSTOMIZATION.md. These checks run once here,
+See doc/design/DESIGN_CA_FINALIZE_PARAM_CUSTOMIZATION.md. These checks run once here,
 not at process startup, so `_client_registry()` stays a plain constructor
 lookup:
 

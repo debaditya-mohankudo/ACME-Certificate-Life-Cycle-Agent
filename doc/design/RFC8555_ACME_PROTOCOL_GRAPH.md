@@ -2,9 +2,9 @@
 
 Ontology-driven reference graph for the **core certificate-issuance flow** of the ACME protocol, in PKI / certificate-management domain language. Source: RFC 8555 (<https://www.rfc-editor.org/info/rfc8555/>), plus RFC 8737 for `tls-alpn-01`.
 
-This maps the protocol **as specified**. For how *this repo* implements it see [`RFC_COMPLIANCE.md`](./RFC_COMPLIANCE.md); for the codebase's ubiquitous language see [`../ontology/acme-cert-lifecycle-domain.json`](../ontology/acme-cert-lifecycle-domain.json).
+This maps the protocol **as specified**. For how *this repo* implements it see [`RFC_COMPLIANCE.md`](RFC_COMPLIANCE.md); for the codebase's ubiquitous language see [`../ontology/acme-cert-lifecycle-domain.json`](../../ontology/acme-cert-lifecycle-domain.json).
 
-Machine-readable form: [`RFC8555_ACME_PROTOCOL_GRAPH.json`](./RFC8555_ACME_PROTOCOL_GRAPH.json) (`meta` / `relation_types` / `nodes` / `edges`; `edges` is the binary projection of the hyperedges below, grouped by `hyperedge_id`).
+Machine-readable form: [`RFC8555_ACME_PROTOCOL_GRAPH.json`](RFC8555_ACME_PROTOCOL_GRAPH.json) (`meta` / `relation_types` / `nodes` / `edges`; `edges` is the binary projection of the hyperedges below, grouped by `hyperedge_id`).
 
 ---
 
@@ -131,4 +131,4 @@ certificate for example.com" this selects the `precedes` sequence edge plus the
 
 ## Graph
 
-The machine-readable graph lives in [`RFC8555_ACME_PROTOCOL_GRAPH.json`](./RFC8555_ACME_PROTOCOL_GRAPH.json).
+The machine-readable graph lives in [`RFC8555_ACME_PROTOCOL_GRAPH.json`](RFC8555_ACME_PROTOCOL_GRAPH.json).

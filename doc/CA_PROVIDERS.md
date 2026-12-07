@@ -12,7 +12,7 @@ Use this page to choose and configure your ACME Certificate Authority.
 ## Canonicality
 
 - **Canonical for**: CA provider selection, EAB configuration, custom ACME endpoints
-- **Not canonical for**: General configuration (→ [CONFIGURATION.md](CONFIGURATION.md)), Let's Encrypt specifics (→ [LETS_ENCRYPT.md](LETS_ENCRYPT.md)), ACME protocol details (→ [RFC_COMPLIANCE.md](RFC_COMPLIANCE.md))
+- **Not canonical for**: General configuration (→ [CONFIGURATION.md](CONFIGURATION.md)), Let's Encrypt specifics (→ [LETS_ENCRYPT.md](LETS_ENCRYPT.md)), ACME protocol details (→ [RFC_COMPLIANCE.md](design/RFC_COMPLIANCE.md))
 
 ---
 
@@ -97,7 +97,7 @@ python main.py --once --domains test.example.com
 
 ### See also
 
-- RFC 8555 §7.3.4 (EAB): [RFC_COMPLIANCE.md](RFC_COMPLIANCE.md)
+- RFC 8555 §7.3.4 (EAB): [RFC_COMPLIANCE.md](design/RFC_COMPLIANCE.md)
 - ACME client implementation: [acme/client.py](../acme/client.py) (class `DigiCertAcmeClient`)
 
 ---
@@ -269,7 +269,7 @@ This detection is **advisory only** — the configured `CA_PROVIDER=custom` alwa
 
 - Quick start: [SETUP.md](SETUP.md)
 - Full configuration: [CONFIGURATION.md](CONFIGURATION.md)
-- Feature matrix: [FEATURE_MATRIX.md](FEATURE_MATRIX.md)
+- Feature matrix: [FEATURE_MATRIX.md](history/FEATURE_MATRIX.md)
 - Let's Encrypt specifics: [LETS_ENCRYPT.md](LETS_ENCRYPT.md)
-- Operations hub: [WIKI_OPERATIONS.md](WIKI_OPERATIONS.md)
-- RFC compliance: [RFC_COMPLIANCE.md](RFC_COMPLIANCE.md)
+- Operations hub: [OPERATIONS.md](OPERATIONS.md)
+- RFC compliance: [RFC_COMPLIANCE.md](design/RFC_COMPLIANCE.md)

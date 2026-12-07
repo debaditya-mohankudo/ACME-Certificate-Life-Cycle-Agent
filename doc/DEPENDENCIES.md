@@ -2,8 +2,7 @@
 
 ## See also
 
-- Wiki home: [WIKI_HOME.md](WIKI_HOME.md)
-- Operations hub: [WIKI_OPERATIONS.md](WIKI_OPERATIONS.md)
+- Operations hub: [OPERATIONS.md](OPERATIONS.md)
 - Setup guide: [SETUP.md](SETUP.md)
 
 | Package | Purpose |

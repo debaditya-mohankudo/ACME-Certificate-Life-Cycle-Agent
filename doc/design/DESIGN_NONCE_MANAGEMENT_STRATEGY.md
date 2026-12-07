@@ -2,8 +2,6 @@
 
 ## See also
 
-- Wiki home: [WIKI_HOME.md](WIKI_HOME.md)
-- Architecture hub: [WIKI_ARCHITECTURE.md](WIKI_ARCHITECTURE.md)
 - RFC compliance: [RFC_COMPLIANCE.md](RFC_COMPLIANCE.md)
 - Design principles: [DESIGN_PRINCIPLES.md](DESIGN_PRINCIPLES.md)
 
@@ -423,7 +421,7 @@ if not nonce:
 
 ## Related Documents
 
-- [`ACME_AGENT_PLAN.md`](ACME_AGENT_PLAN.md) — Agent architecture
-- [`agent/state.py`](../agent/state.py) — State definition
-- [`acme/client.py`](../acme/client.py) — Nonce handling & retry logic
-- [`CLAUDE.md`](../CLAUDE.md) — Account key security (why not in state)
+- [`ACME_AGENT_PLAN.md`](../history/ACME_AGENT_PLAN.md) — Agent architecture
+- [`agent/state.py`](../../agent/state.py) — State definition
+- [`acme/client.py`](../../acme/client.py) — Nonce handling & retry logic
+- [`CLAUDE.md`](../../CLAUDE.md) — Account key security (why not in state)

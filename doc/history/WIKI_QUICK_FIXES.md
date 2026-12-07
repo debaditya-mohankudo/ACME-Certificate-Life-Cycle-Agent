@@ -26,14 +26,14 @@ Replace empty section with:
 ### Challenge Modes
 
 - **HTTP-01 (Standalone)** — Built-in HTTP server on port 80
-  - Setup: [HTTP_CHALLENGE_CONFIGURATION.md](HTTP_CHALLENGE_CONFIGURATION.md)
+  - Setup: [HTTP_CHALLENGE_CONFIGURATION.md](../HTTP_CHALLENGE_CONFIGURATION.md)
   - Config: `HTTP_CHALLENGE_MODE=standalone`
-  - Short intro: [HTTP_CHALLENGE_MODES.md](HTTP_CHALLENGE_MODES.md)
+  - Short intro: [HTTP_CHALLENGE_MODES.md](../HTTP_CHALLENGE_MODES.md)
 
 - **HTTP-01 (Webroot)** — Serve tokens from existing web server
-  - Setup: [HTTP_CHALLENGE_CONFIGURATION.md](HTTP_CHALLENGE_CONFIGURATION.md)
+  - Setup: [HTTP_CHALLENGE_CONFIGURATION.md](../HTTP_CHALLENGE_CONFIGURATION.md)
   - Config: `HTTP_CHALLENGE_MODE=webroot` + `WEBROOT_PATH=/path/to/webroot`
-  - Internals: [HTTP_01_VALIDATION_EXPLAINED.md](HTTP_01_VALIDATION_EXPLAINED.md)
+  - Internals: [HTTP_01_VALIDATION_EXPLAINED.md](../HTTP_01_VALIDATION_EXPLAINED.md)
 
 - **DNS-01 (DNS CNAME)** — Cloudflare, Route53, Google Cloud DNS
   - Setup: [DNS_01_IMPLEMENTATION_PLAN.md](DNS_01_IMPLEMENTATION_PLAN.md)
@@ -43,19 +43,19 @@ Replace empty section with:
 ### Revocation
 
 - **Certificate Revocation** — On-demand revocation via CLI
-  - Implementation: [REVOCATION_IMPLEMENTATION.md](REVOCATION_IMPLEMENTATION.md)
+  - Implementation: [REVOCATION_IMPLEMENTATION.md](../REVOCATION_IMPLEMENTATION.md)
   - Usage: `python main.py --revoke-cert domain1.com domain2.com --reason 4`
-  - Reason codes: 0=unspecified, 1=keyCompromise, 4=superseded, 5=cessation (see [RFC_COMPLIANCE.md](RFC_COMPLIANCE.md))
+  - Reason codes: 0=unspecified, 1=keyCompromise, 4=superseded, 5=cessation (see [RFC_COMPLIANCE.md](../design/RFC_COMPLIANCE.md))
 
 ### CA Providers
 
-- Complete list with setup: [CA_PROVIDERS.md](CA_PROVIDERS.md) (if created via Fix 3)
-- Let's Encrypt: [LETS_ENCRYPT.md](LETS_ENCRYPT.md)
-- Others: Configured in [acme/client.py](../acme/client.py) class hierarchy
+- Complete list with setup: [CA_PROVIDERS.md](../CA_PROVIDERS.md) (if created via Fix 3)
+- Let's Encrypt: [LETS_ENCRYPT.md](../LETS_ENCRYPT.md)
+- Others: Configured in [acme/client.py](../../acme/client.py) class hierarchy
 
 ### Advanced Features
 
-- Model Inference via MCP: [MCP_SERVER.md](MCP_SERVER.md)
+- Model Inference via MCP: [MCP_SERVER.md](../MCP_SERVER.md)
 ```
 
 **Time**: 15 min
@@ -81,7 +81,7 @@ Add after title, before "## See also":
 ## Canonicality
 
 - **Canonical for**: Security design, key isolation, atomic writes, LLM validation, audit trail
-- **Not canonical for**: RFC compliance details (→ [RFC_COMPLIANCE.md](RFC_COMPLIANCE.md)), test coverage (→ [CI_TEST_COVERAGE.md](CI_TEST_COVERAGE.md)), configuration (→ [CONFIGURATION.md](CONFIGURATION.md))
+- **Not canonical for**: RFC compliance details (→ [RFC_COMPLIANCE.md](../design/RFC_COMPLIANCE.md)), test coverage (→ [CI_TEST_COVERAGE.md](CI_TEST_COVERAGE.md)), configuration (→ [CONFIGURATION.md](../CONFIGURATION.md))
 
 ## Retrieval keywords
 
@@ -105,22 +105,22 @@ Create new file `doc/FEATURE_MATRIX.md`:
 
 | Feature | Status | Quick Setup | Config Env Var | Test Coverage | Notes |
 |---------|--------|-------------|---|---|---|
-| HTTP-01 (Standalone) | ✅ Production | [HTTP_CHALLENGE_CONFIGURATION.md](HTTP_CHALLENGE_CONFIGURATION.md) | `HTTP_CHALLENGE_MODE=standalone` | ✅ Full (test_http_01) | Built-in server on port 80 |
-| HTTP-01 (Webroot) | ✅ Production | [HTTP_CHALLENGE_CONFIGURATION.md](HTTP_CHALLENGE_CONFIGURATION.md) | `HTTP_CHALLENGE_MODE=webroot` | ✅ Full | Requires existing web server |
+| HTTP-01 (Standalone) | ✅ Production | [HTTP_CHALLENGE_CONFIGURATION.md](../HTTP_CHALLENGE_CONFIGURATION.md) | `HTTP_CHALLENGE_MODE=standalone` | ✅ Full (test_http_01) | Built-in server on port 80 |
+| HTTP-01 (Webroot) | ✅ Production | [HTTP_CHALLENGE_CONFIGURATION.md](../HTTP_CHALLENGE_CONFIGURATION.md) | `HTTP_CHALLENGE_MODE=webroot` | ✅ Full | Requires existing web server |
 | DNS-01 (Cloudflare) | ✅ Production | [DNS_01_IMPLEMENTATION_PLAN.md](DNS_01_IMPLEMENTATION_PLAN.md) | `HTTP_CHALLENGE_MODE=dns` + `DNS_PROVIDER=cloudflare` | ✅ Full | Via `dns-cloudflare` package |
 | DNS-01 (Route53) | ✅ Production | [DNS_01_IMPLEMENTATION_PLAN.md](DNS_01_IMPLEMENTATION_PLAN.md) | `HTTP_CHALLENGE_MODE=dns` + `DNS_PROVIDER=route53` | ✅ Full | Requires AWS credentials |
 | DNS-01 (Google Cloud DNS) | ✅ Production | [DNS_01_IMPLEMENTATION_PLAN.md](DNS_01_IMPLEMENTATION_PLAN.md) | `HTTP_CHALLENGE_MODE=dns` + `DNS_PROVIDER=google` | ✅ Full | Requires GCP credentials |
-| Certificate Revocation | ✅ Production | [REVOCATION_IMPLEMENTATION.md](REVOCATION_IMPLEMENTATION.md) | CLI: `--revoke-cert` | ✅ Full | On-demand via CLI |
-| CA: Let's Encrypt | ✅ Production | [LETS_ENCRYPT.md](LETS_ENCRYPT.md) | `CA_PROVIDER=letsencrypt` | ✅ Full | Free, trusted |
-| CA: Let's Encrypt Staging | ✅ Production | [LETS_ENCRYPT.md](LETS_ENCRYPT.md) | `CA_PROVIDER=letsencrypt_staging` | ✅ Full | For testing |
-| CA: DigiCert (EAB) | ✅ Production | [acme/client.py](../acme/client.py) | `CA_PROVIDER=digicert` + EAB env vars | ✅ Full | Requires API credentials |
-| CA: ZeroSSL (EAB) | ✅ Production | [acme/client.py](../acme/client.py) | `CA_PROVIDER=zerossl` + EAB env vars | ✅ Full | Requires API credentials |
-| CA: Sectigo (EAB) | ✅ Production | [acme/client.py](../acme/client.py) | `CA_PROVIDER=sectigo` + EAB env vars | ✅ Full | Requires API credentials |
-| CA: Custom ACME | ✅ Production | [CONFIGURATION.md](CONFIGURATION.md) | `CA_PROVIDER=custom` + `ACME_DIRECTORY_URL` | ⚠️ Limited | For non-standard CAs |
+| Certificate Revocation | ✅ Production | [REVOCATION_IMPLEMENTATION.md](../REVOCATION_IMPLEMENTATION.md) | CLI: `--revoke-cert` | ✅ Full | On-demand via CLI |
+| CA: Let's Encrypt | ✅ Production | [LETS_ENCRYPT.md](../LETS_ENCRYPT.md) | `CA_PROVIDER=letsencrypt` | ✅ Full | Free, trusted |
+| CA: Let's Encrypt Staging | ✅ Production | [LETS_ENCRYPT.md](../LETS_ENCRYPT.md) | `CA_PROVIDER=letsencrypt_staging` | ✅ Full | For testing |
+| CA: DigiCert (EAB) | ✅ Production | [acme/client.py](../../acme/client.py) | `CA_PROVIDER=digicert` + EAB env vars | ✅ Full | Requires API credentials |
+| CA: ZeroSSL (EAB) | ✅ Production | [acme/client.py](../../acme/client.py) | `CA_PROVIDER=zerossl` + EAB env vars | ✅ Full | Requires API credentials |
+| CA: Sectigo (EAB) | ✅ Production | [acme/client.py](../../acme/client.py) | `CA_PROVIDER=sectigo` + EAB env vars | ✅ Full | Requires API credentials |
+| CA: Custom ACME | ✅ Production | [CONFIGURATION.md](../CONFIGURATION.md) | `CA_PROVIDER=custom` + `ACME_DIRECTORY_URL` | ⚠️ Limited | For non-standard CAs |
 | Checkpoint/Resume | ✅ Production | [CHECKPOINT_TESTS.md](CHECKPOINT_TESTS.md) | `--checkpoint` flag | ✅ Full | Via LangGraph MemorySaver |
-| Scheduled Renewal | ✅ Production | [USAGE.md](USAGE.md) | `python main.py --schedule` | ✅ Full | Daily loop, configurable interval |
-| Docker Runtime | ✅ Production | [DOCKER.md](DOCKER.md) | See docker-compose | ✅ Full | Hardened non-root image available |
-| MCP Server Mode | ✅ Production | [MCP_SERVER.md](MCP_SERVER.md) | See MCP config | ✅ Full | LLM-callable tools |
+| Scheduled Renewal | ✅ Production | [USAGE.md](../USAGE.md) | `python main.py --schedule` | ✅ Full | Daily loop, configurable interval |
+| Docker Runtime | ✅ Production | [DOCKER.md](../DOCKER.md) | See docker-compose | ✅ Full | Hardened non-root image available |
+| MCP Server Mode | ✅ Production | [MCP_SERVER.md](../MCP_SERVER.md) | See MCP config | ✅ Full | LLM-callable tools |
 | Per-Run Logging (UUID) | 🔶 Proposed | [LOGGER_IMPLEMENTATION_PLAN.md](LOGGER_IMPLEMENTATION_PLAN.md) | Not yet implemented | ❌ None | See implementation plan |
 
 ## Legend
@@ -132,9 +132,9 @@ Create new file `doc/FEATURE_MATRIX.md`:
 
 ## See also
 
-- Setup: [SETUP.md](SETUP.md)
-- Usage: [USAGE.md](USAGE.md)
-- Configuration: [CONFIGURATION.md](CONFIGURATION.md)
+- Setup: [SETUP.md](../SETUP.md)
+- Usage: [USAGE.md](../USAGE.md)
+- Configuration: [CONFIGURATION.md](../CONFIGURATION.md)
 - Test coverage: [CI_TEST_COVERAGE.md](CI_TEST_COVERAGE.md)
 ```
 
@@ -169,7 +169,7 @@ Use this page to choose and configure your ACME Certificate Authority.
 
 - **Endpoint**: `https://acme-v02.api.letsencrypt.org/directory` (production)
 - **Rate Limits**: 50 certs/domain/week (generous)
-- **Setup**: [LETS_ENCRYPT.md](LETS_ENCRYPT.md)
+- **Setup**: [LETS_ENCRYPT.md](../LETS_ENCRYPT.md)
 - **No API credentials needed** — registration happens via email
 
 ### Let's Encrypt Staging
@@ -223,7 +223,7 @@ Use this page to choose and configure your ACME Certificate Authority.
   ACME_DIRECTORY_URL=https://your-ca.example.com/acme/directory
   ```
 - **CA Detection**: The agent will attempt to detect which CA issued existing certs and warn if there's a mismatch
-- **See**: [acme/ca_detection.py](../acme/ca_detection.py)
+- **See**: [acme/ca_detection.py](../../acme/ca_detection.py)
 
 ## Switching CAs
 
@@ -233,9 +233,9 @@ Use this page to choose and configure your ACME Certificate Authority.
 
 ## See also
 
-- Configuration reference: [CONFIGURATION.md](CONFIGURATION.md)
-- RFC compliance: [RFC_COMPLIANCE.md](RFC_COMPLIANCE.md)
-- Setup guide: [SETUP.md](SETUP.md)
+- Configuration reference: [CONFIGURATION.md](../CONFIGURATION.md)
+- RFC compliance: [RFC_COMPLIANCE.md](../design/RFC_COMPLIANCE.md)
+- Setup guide: [SETUP.md](../SETUP.md)
 ```
 
 **Time**: 25 min
@@ -287,8 +287,8 @@ Some docs are one-way links.
    ```markdown
    ## See also
 
-   - Quick intro: [HTTP_CHALLENGE_MODES.md](HTTP_CHALLENGE_MODES.md)
-   - Validation internals: [HTTP_01_VALIDATION_EXPLAINED.md](HTTP_01_VALIDATION_EXPLAINED.md)
+   - Quick intro: [HTTP_CHALLENGE_MODES.md](../HTTP_CHALLENGE_MODES.md)
+   - Validation internals: [HTTP_01_VALIDATION_EXPLAINED.md](../HTTP_01_VALIDATION_EXPLAINED.md)
    - Operations hub: [WIKI_OPERATIONS.md](WIKI_OPERATIONS.md)
    ```
 
@@ -312,9 +312,9 @@ Already has disclaimer at top:
 ```markdown
 ## Metadata
 
-- **Status**: historical (superseded by [HOW_IT_WORKS.md](HOW_IT_WORKS.md))
+- **Status**: historical (superseded by [HOW_IT_WORKS.md](../HOW_IT_WORKS.md))
 - **Use for**: Historical context only; refers to pre-implementation design
-- **Current source**: [HOW_IT_WORKS.md](HOW_IT_WORKS.md) + [PROJECT_STRUCTURE.md](PROJECT_STRUCTURE.md)
+- **Current source**: [HOW_IT_WORKS.md](../HOW_IT_WORKS.md) + [PROJECT_STRUCTURE.md](../PROJECT_STRUCTURE.md)
 ```
 
 **Already done.** ✅ No action needed.

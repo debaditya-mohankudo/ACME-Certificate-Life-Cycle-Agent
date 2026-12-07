@@ -64,8 +64,9 @@ blend.
 
 ## How to work here
 
-The design documents in `doc/` are the constitutional layer and outrank this
-file; where the two disagree, they win. Never answer a question about how the
+The design documents in `doc/design/` are the constitutional layer and outrank
+this file; where the two disagree, they win. `doc/history/` is an archive of
+plans and analyses: it is not a rule source and nothing there outranks anything. Never answer a question about how the
 system behaves from memory — read the source or the docs, because a confident
 wrong answer about a security system is worse than no answer.
 

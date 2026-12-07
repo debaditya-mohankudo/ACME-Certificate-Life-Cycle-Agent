@@ -5,8 +5,8 @@
 - Operations hub: [WIKI_OPERATIONS.md](WIKI_OPERATIONS.md)
 - Wiki home: [WIKI_HOME.md](WIKI_HOME.md)
 - Architecture hub: [WIKI_ARCHITECTURE.md](WIKI_ARCHITECTURE.md)
-- HTTP-01 configuration: [HTTP_CHALLENGE_CONFIGURATION.md](HTTP_CHALLENGE_CONFIGURATION.md)
-- RFC compliance: [RFC_COMPLIANCE.md](RFC_COMPLIANCE.md)
+- HTTP-01 configuration: [HTTP_CHALLENGE_CONFIGURATION.md](../HTTP_CHALLENGE_CONFIGURATION.md)
+- RFC compliance: [RFC_COMPLIANCE.md](../design/RFC_COMPLIANCE.md)
 
 ## Context
 
@@ -352,7 +352,7 @@ python main.py --once
 
 ## Related Documentation
 
-- [`doc/HTTP_CHALLENGE_MODES.md`](HTTP_CHALLENGE_MODES.md) — HTTP-01 standalone/webroot modes
-- [`doc/HTTP_01_VALIDATION_EXPLAINED.md`](HTTP_01_VALIDATION_EXPLAINED.md) — How HTTP-01 security works
-- [`doc/CONFIGURATION.md`](CONFIGURATION.md) — Full configuration reference
-- [`doc/DESIGN_PRINCIPLES.md`](DESIGN_PRINCIPLES.md) — Architectural invariants
+- [`doc/HTTP_CHALLENGE_MODES.md`](../HTTP_CHALLENGE_MODES.md) — HTTP-01 standalone/webroot modes
+- [`doc/HTTP_01_VALIDATION_EXPLAINED.md`](../HTTP_01_VALIDATION_EXPLAINED.md) — How HTTP-01 security works
+- [`doc/CONFIGURATION.md`](../CONFIGURATION.md) — Full configuration reference
+- [`doc/DESIGN_PRINCIPLES.md`](../design/DESIGN_PRINCIPLES.md) — Architectural invariants

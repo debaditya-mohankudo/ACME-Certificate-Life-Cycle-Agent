@@ -29,7 +29,7 @@ One-line summary of the page purpose.
   - Query pattern 1
   - Query pattern 2
 - First follow-up page an agent should open next:
-  - [RelatedDoc.md](RelatedDoc.md)
+  - [RelatedDoc.md](../RelatedDoc.md)
 
 ## Main content
 

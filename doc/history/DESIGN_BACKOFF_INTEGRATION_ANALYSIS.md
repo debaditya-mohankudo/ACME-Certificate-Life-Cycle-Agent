@@ -4,8 +4,8 @@
 
 - Wiki home: [WIKI_HOME.md](WIKI_HOME.md)
 - Architecture hub: [WIKI_ARCHITECTURE.md](WIKI_ARCHITECTURE.md)
-- Design principles: [DESIGN_PRINCIPLES.md](DESIGN_PRINCIPLES.md)
-- Security controls: [SECURITY.md](SECURITY.md)
+- Design principles: [DESIGN_PRINCIPLES.md](../design/DESIGN_PRINCIPLES.md)
+- Security controls: [SECURITY.md](../SECURITY.md)
 
 **Date:** 2026-02-21 (Analysis); Phase 3 Implemented 2026-02-21
 **Status:** ✅ Design Implemented (see [Phase 3 Implementation](#phase-3-implementation-february-2026) below)
@@ -325,9 +325,9 @@ error_handler (LLM: retry/skip/abort)
 ```
 
 **Key files:**
-- [`agent/nodes/error_handler.py`](../agent/nodes/error_handler.py) — Schedules retry (no sleep)
-- [`agent/nodes/retry_scheduler.py`](../agent/nodes/retry_scheduler.py) — Enforces backoff timing
-- [`agent/graph.py`](../agent/graph.py) — Graph topology
+- [`agent/nodes/error_handler.py`](../../agent/nodes/error_handler.py) — Schedules retry (no sleep)
+- [`agent/nodes/retry_scheduler.py`](../../agent/nodes/retry_scheduler.py) — Enforces backoff timing
+- [`agent/graph.py`](../../agent/graph.py) — Graph topology
 - [`DESIGN_ASYNC_SCHEDULER_PLAN.md`](DESIGN_ASYNC_SCHEDULER_PLAN.md) — Phase 3-4 roadmap
 
 ---
@@ -379,11 +379,11 @@ There is currently no hard wall-clock limit on a single agent run. A future enha
 ## Related Documents
 
 - [`DESIGN_ASYNC_SCHEDULER_PLAN.md`](DESIGN_ASYNC_SCHEDULER_PLAN.md) — Phase 3-4 implementation plan and roadmap
-- [`SECURITY.md`](SECURITY.md#11-resilience-and-retry-safety) — Security implications of retry backoff
-- [`agent/nodes/error_handler.py`](../agent/nodes/error_handler.py) — Scheduler decision logic
-- [`agent/nodes/retry_scheduler.py`](../agent/nodes/retry_scheduler.py) — Backoff enforcement (sync + async)
-- [`agent/graph.py`](../agent/graph.py) — Graph topology and routing
-- [`agent/state.py`](../agent/state.py) — State schema with `retry_not_before`
+- [`SECURITY.md`](../SECURITY.md#11-resilience-and-retry-safety) — Security implications of retry backoff
+- [`agent/nodes/error_handler.py`](../../agent/nodes/error_handler.py) — Scheduler decision logic
+- [`agent/nodes/retry_scheduler.py`](../../agent/nodes/retry_scheduler.py) — Backoff enforcement (sync + async)
+- [`agent/graph.py`](../../agent/graph.py) — Graph topology and routing
+- [`agent/state.py`](../../agent/state.py) — State schema with `retry_not_before`
 
 ---
 

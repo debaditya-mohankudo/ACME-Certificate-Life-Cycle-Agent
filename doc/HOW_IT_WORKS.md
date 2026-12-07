@@ -1,6 +1,6 @@
 # How It Works
 
-The agent is a LangGraph `StateGraph` that walks through the **ACME protocol (RFC 8555)** step-by-step, with three LLM decision points. Each named node corresponds to a distinct RFC 8555 operation — see [RFC_COMPLIANCE.md](RFC_COMPLIANCE.md) for the full section-level mapping.
+The agent is a LangGraph `StateGraph` that walks through the **ACME protocol (RFC 8555)** step-by-step, with three LLM decision points. Each named node corresponds to a distinct RFC 8555 operation — see [RFC_COMPLIANCE.md](design/RFC_COMPLIANCE.md) for the full section-level mapping.
 
 ## When to use this page
 
@@ -12,13 +12,11 @@ The agent is a LangGraph `StateGraph` that walks through the **ACME protocol (RF
 ## Canonicality
 
 - **Canonical for**: Current graph flow, node execution order, routing decisions, operator-visible behavior
-- **Not canonical for**: Design principles (→ [DESIGN_PRINCIPLES.md](DESIGN_PRINCIPLES.md)), RFC protocol details (→ [RFC_COMPLIANCE.md](RFC_COMPLIANCE.md)), node implementation details (→ [NODE_IMPLEMENTATION_ANALYSIS.md](NODE_IMPLEMENTATION_ANALYSIS.md))
+- **Not canonical for**: Design principles (→ [DESIGN_PRINCIPLES.md](design/DESIGN_PRINCIPLES.md)), RFC protocol details (→ [RFC_COMPLIANCE.md](design/RFC_COMPLIANCE.md)), node implementation details (→ [NODE_IMPLEMENTATION_ANALYSIS.md](history/NODE_IMPLEMENTATION_ANALYSIS.md))
 
 ## See also
 
-- Wiki home: [WIKI_HOME.md](WIKI_HOME.md)
-- Architecture hub: [WIKI_ARCHITECTURE.md](WIKI_ARCHITECTURE.md)
-- Design principles: [DESIGN_PRINCIPLES.md](DESIGN_PRINCIPLES.md)
+- Design principles: [DESIGN_PRINCIPLES.md](design/DESIGN_PRINCIPLES.md)
 
 ## Retrieval keywords
 

@@ -66,7 +66,7 @@ Your wiki uses a **hub-based navigation model** with three main entry points (WI
 
 **Recommendation**:
 - Implement **bidirectional linking**: if A → B, ensure B → A (via "See also" section)
-- Add a **quick link** strategy: keep short orientation docs (like HTTP_CHALLENGE_MODES.md) with a single "→ Detailed guide: [HTTP_CHALLENGE_CONFIGURATION.md](HTTP_CHALLENGE_CONFIGURATION.md)" line
+- Add a **quick link** strategy: keep short orientation docs (like HTTP_CHALLENGE_MODES.md) with a single "→ Detailed guide: [HTTP_CHALLENGE_CONFIGURATION.md](../HTTP_CHALLENGE_CONFIGURATION.md)" line
 - Ensure DNS-01 and revocation docs are explicitly mentioned in WIKI_OPERATIONS (under "Domain-specific Features" section, which currently exists but is empty)
 
 ---
@@ -101,10 +101,10 @@ Your wiki uses a **hub-based navigation model** with three main entry points (WI
 2. **Update WIKI_OPERATIONS.md** — replace empty "Domain-specific Features" with:
    ```markdown
    - Feature matrix: [FEATURE_MATRIX.md](FEATURE_MATRIX.md)
-   - HTTP-01 challenges: [HTTP_CHALLENGE_MODES.md](HTTP_CHALLENGE_MODES.md) → [HTTP_CHALLENGE_CONFIGURATION.md](HTTP_CHALLENGE_CONFIGURATION.md)
+   - HTTP-01 challenges: [HTTP_CHALLENGE_MODES.md](../HTTP_CHALLENGE_MODES.md) → [HTTP_CHALLENGE_CONFIGURATION.md](../HTTP_CHALLENGE_CONFIGURATION.md)
    - DNS-01 challenges: [DNS_01_IMPLEMENTATION_PLAN.md](DNS_01_IMPLEMENTATION_PLAN.md)
-   - Revocation: [REVOCATION_IMPLEMENTATION.md](REVOCATION_IMPLEMENTATION.md)
-   - CA-specific setup: [LETS_ENCRYPT.md](LETS_ENCRYPT.md), [acme/client.py](../acme/client.py) for others
+   - Revocation: [REVOCATION_IMPLEMENTATION.md](../REVOCATION_IMPLEMENTATION.md)
+   - CA-specific setup: [LETS_ENCRYPT.md](../LETS_ENCRYPT.md), [acme/client.py](../../acme/client.py) for others
    ```
 
 3. **Create CA_PROVIDERS.md** — short doc listing all CAs with links:
@@ -113,8 +113,8 @@ Your wiki uses a **hub-based navigation model** with three main entry points (WI
 
    | CA | ACME Directory | EAB Required | Setup Doc | Config |
    |---|---|---|---|---|
-   | Let's Encrypt | letsencrypt.org | No | [LETS_ENCRYPT.md](LETS_ENCRYPT.md) | CA_PROVIDER=letsencrypt |
-   | DigiCert | digicert.com | **Yes** | [acme/client.py](../acme/client.py) | CA_PROVIDER=digicert |
+   | Let's Encrypt | letsencrypt.org | No | [LETS_ENCRYPT.md](../LETS_ENCRYPT.md) | CA_PROVIDER=letsencrypt |
+   | DigiCert | digicert.com | **Yes** | [acme/client.py](../../acme/client.py) | CA_PROVIDER=digicert |
    | ...
    ```
 
@@ -123,7 +123,7 @@ Your wiki uses a **hub-based navigation model** with three main entry points (WI
    ## Domain-specific Features
 
    - Feature availability: [FEATURE_MATRIX.md](FEATURE_MATRIX.md)
-   - CA selection and setup: [CA_PROVIDERS.md](CA_PROVIDERS.md)
+   - CA selection and setup: [CA_PROVIDERS.md](../CA_PROVIDERS.md)
    ```
 
 **Effort**: 2–3 hours (one session)
@@ -145,8 +145,8 @@ Your wiki uses a **hub-based navigation model** with three main entry points (WI
    ```markdown
    ## Deep Dives (Advanced Implementation Details)
 
-   - HTTP-01 validation internals: [HTTP_01_VALIDATION_EXPLAINED.md](HTTP_01_VALIDATION_EXPLAINED.md)
-   - MCP tool serialization rationale: [MCP_TOOL_SERIALIZATION.md](MCP_TOOL_SERIALIZATION.md)
+   - HTTP-01 validation internals: [HTTP_01_VALIDATION_EXPLAINED.md](../HTTP_01_VALIDATION_EXPLAINED.md)
+   - MCP tool serialization rationale: [MCP_TOOL_SERIALIZATION.md](../MCP_TOOL_SERIALIZATION.md)
    - Async scheduler design notes: [DESIGN_ASYNC_SCHEDULER_PLAN.md](DESIGN_ASYNC_SCHEDULER_PLAN.md)
    ```
 

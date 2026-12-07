@@ -391,8 +391,8 @@ The node architecture **perfectly implements** the `NodeCallable` protocol desig
 
 ## See also
 
-- Design pattern reference: [DESIGN_PROTOCOL_PATTERN.md](DESIGN_PROTOCOL_PATTERN.md)
-- Node registry: [agent/nodes/registry.py](../agent/nodes/registry.py)
-- Graph builder: [agent/graph.py](../agent/graph.py) (`build_graph()` function)
-- Base protocol: [agent/nodes/base.py](../agent/nodes/base.py)
-- Design principles: [DESIGN_PRINCIPLES.md](DESIGN_PRINCIPLES.md) (§13 Node Architecture)
+- Design pattern reference: [DESIGN_PROTOCOL_PATTERN.md](../design/DESIGN_PROTOCOL_PATTERN.md)
+- Node registry: [agent/nodes/registry.py](../../agent/nodes/registry.py)
+- Graph builder: [agent/graph.py](../../agent/graph.py) (`build_graph()` function)
+- Base protocol: [agent/nodes/base.py](../../agent/nodes/base.py)
+- Design principles: [DESIGN_PRINCIPLES.md](../design/DESIGN_PRINCIPLES.md) (§13 Node Architecture)

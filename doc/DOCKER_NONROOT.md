@@ -2,8 +2,7 @@
 
 ## See also
 
-- Wiki home: [WIKI_HOME.md](WIKI_HOME.md)
-- Operations hub: [WIKI_OPERATIONS.md](WIKI_OPERATIONS.md)
+- Operations hub: [OPERATIONS.md](OPERATIONS.md)
 - Docker runtime guide: [DOCKER.md](DOCKER.md)
 - Security controls: [SECURITY.md](SECURITY.md)
 

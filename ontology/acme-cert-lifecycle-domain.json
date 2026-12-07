@@ -9,7 +9,7 @@
     "Agent Orchestration": "The LangGraph machinery that drives ACME Protocol Flow to completion: shared state, node callables, routers, and the two compiled graphs (renewal, revocation).",
     "Certificate Lifecycle Management": "What happens to a certificate once key material exists: on-disk storage layout, expiry scanning, renewal planning/prioritisation, and revocation -- the concerns that exist apart from the protocol exchange that produced the certificate.",
     "Configuration": "Settings resolution: which CA provider and directory URL apply, and how operator input (env vars, CLI overrides, MCP call-scoped overrides) is validated and merged.",
-    "Compliance and Regulation": "The project's conformance surface: which RFCs it implements and to which clauses, where it deliberately chooses strictness, and what is out of scope. Cuts across ACME Protocol Flow and Certificate Lifecycle Management -- the spec obligations those contexts must meet, named separately from the code that meets them. doc/RFC_COMPLIANCE.md is the per-clause map; the section numbers cited throughout the other terms and in concept_store resolve against the RFCs collected here."
+    "Compliance and Regulation": "The project's conformance surface: which RFCs it implements and to which clauses, where it deliberately chooses strictness, and what is out of scope. Cuts across ACME Protocol Flow and Certificate Lifecycle Management -- the spec obligations those contexts must meet, named separately from the code that meets them. doc/design/RFC_COMPLIANCE.md is the per-clause map; the section numbers cited throughout the other terms and in concept_store resolve against the RFCs collected here."
   },
   "terms": {
     "AgentState": {
@@ -109,8 +109,8 @@
     },
     "Rfc8555": {
       "bounded_context": "Compliance and Regulation",
-      "definition": "RFC 8555 (Automatic Certificate Management Environment) -- the wire protocol the whole ACME Protocol Flow context implements: directory and nonce, newAccount (with EAB where a CA requires it), newOrder, authorizations, challenges (HTTP-01 §8.3, DNS-01 §8.4), finalize and download (§7.4), revokeCert (§7.6). CLAUDE.md's 'follow the spec, and where the spec is strict, be strict' is about this document. doc/RFC_COMPLIANCE.md is the per-clause conformance map; where a term's definition cites a section number (e.g. AcmeOrder's §7.5 reuse, CertDownloaderNode's §7.4.2) it is a section of this RFC.",
-      "evidence": "acme/client.py, doc/RFC_COMPLIANCE.md"
+      "definition": "RFC 8555 (Automatic Certificate Management Environment) -- the wire protocol the whole ACME Protocol Flow context implements: directory and nonce, newAccount (with EAB where a CA requires it), newOrder, authorizations, challenges (HTTP-01 §8.3, DNS-01 §8.4), finalize and download (§7.4), revokeCert (§7.6). CLAUDE.md's 'follow the spec, and where the spec is strict, be strict' is about this document. doc/design/RFC_COMPLIANCE.md is the per-clause conformance map; where a term's definition cites a section number (e.g. AcmeOrder's §7.5 reuse, CertDownloaderNode's §7.4.2) it is a section of this RFC.",
+      "evidence": "acme/client.py, doc/design/RFC_COMPLIANCE.md"
     },
     "Rfc5280": {
       "bounded_context": "Compliance and Regulation",
@@ -139,8 +139,8 @@
     },
     "RfcComplianceMap": {
       "bounded_context": "Compliance and Regulation",
-      "definition": "A supporting term for the doc, not a code noun: doc/RFC_COMPLIANCE.md, the per-clause table mapping every implemented protocol operation to its RFC section (RFC 8555 directory/nonce/account/order/authz/challenge/finalize/revoke, RFC 8555 section 7.3.4 EAB, RFC 7638 thumbprint, RFC 5280 reason codes), together with the explicit strictness choices it records (one nonce consumed per _post_signed, badNonce retried at most _NONCE_RETRIES = 3 times from the error's Replay-Nonce header, parallel domain processing permanently prohibited because a shared nonce cannot be split) and the intentionally-out-of-scope list. It is the human-readable index behind the section numbers cited throughout this ontology and in concept_store.",
-      "evidence": "doc/RFC_COMPLIANCE.md"
+      "definition": "A supporting term for the doc, not a code noun: doc/design/RFC_COMPLIANCE.md, the per-clause table mapping every implemented protocol operation to its RFC section (RFC 8555 directory/nonce/account/order/authz/challenge/finalize/revoke, RFC 8555 section 7.3.4 EAB, RFC 7638 thumbprint, RFC 5280 reason codes), together with the explicit strictness choices it records (one nonce consumed per _post_signed, badNonce retried at most _NONCE_RETRIES = 3 times from the error's Replay-Nonce header, parallel domain processing permanently prohibited because a shared nonce cannot be split) and the intentionally-out-of-scope list. It is the human-readable index behind the section numbers cited throughout this ontology and in concept_store.",
+      "evidence": "doc/design/RFC_COMPLIANCE.md"
     }
   },
   "relations": [
@@ -181,7 +181,7 @@
     {"subject": "Revocation", "predicate": "relates", "object": "RevocationLoopRouter",
      "note": "RevocationLoopRouter is the per-domain loop that drives one Revocation attempt at a time, deciding retry / next_domain / all_done after cert_revoker -- the orchestration around the protocol act, in the same shape PickNextDomainNode + the renewal loop wrap a renewal."},
     {"subject": "RfcComplianceMap", "predicate": "describes", "object": "Rfc8555",
-     "note": "doc/RFC_COMPLIANCE.md's 'RFC 8555 -- ACME Protocol' tables are the per-operation conformance map; every section number cited on Rfc8555 (and on AcmeOrder, Challenge, CertDownloaderNode, Revocation) is indexed there."},
+     "note": "doc/design/RFC_COMPLIANCE.md's 'RFC 8555 -- ACME Protocol' tables are the per-operation conformance map; every section number cited on Rfc8555 (and on AcmeOrder, Challenge, CertDownloaderNode, Revocation) is indexed there."},
     {"subject": "RfcComplianceMap", "predicate": "describes", "object": "Rfc5280",
      "note": "The doc's 'RFCs Referenced' table and revocation section record the two RFC 5280 touch points -- reason codes (section 5.3.1) and issuer DN / AIA parsing -- that Rfc5280 scopes."},
     {"subject": "RfcComplianceMap", "predicate": "describes", "object": "AcmeEab",

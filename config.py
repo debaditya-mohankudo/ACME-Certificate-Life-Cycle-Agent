@@ -183,7 +183,7 @@ class Settings(BaseSettings):
     # validated at construction against acme.client._FINALIZE_PARAM_WHITELIST
     # for the active CA_PROVIDER. Disjoint by design from whatever a CA
     # subclass's _extra_finalize_params() sets — see
-    # doc/DESIGN_CA_FINALIZE_PARAM_CUSTOMIZATION.md.
+    # doc/design/DESIGN_CA_FINALIZE_PARAM_CUSTOMIZATION.md.
     OPTIONAL_FINALIZE_PARAMS: dict[str, str] = {}
 
     # ── Domain management ───────────────────────────────────────────────────

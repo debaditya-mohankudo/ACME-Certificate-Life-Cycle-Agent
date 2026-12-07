@@ -2,10 +2,9 @@
 
 ## See also
 
-- Wiki home: [WIKI_HOME.md](WIKI_HOME.md)
-- Operations hub: [WIKI_OPERATIONS.md](WIKI_OPERATIONS.md)
+- Operations hub: [OPERATIONS.md](OPERATIONS.md)
 - Docker non-root hardening: [DOCKER_NONROOT.md](DOCKER_NONROOT.md)
-- Docker test flow: [DOCKER_TEST_FLOW.md](DOCKER_TEST_FLOW.md)
+- Docker test flow: [DOCKER_TEST_FLOW.md](history/DOCKER_TEST_FLOW.md)
 - Security considerations: [SECURITY.md](SECURITY.md)
 
 ## Prerequisites
@@ -115,7 +114,7 @@ The `test` image runs:
 uv run pytest -v -n auto -m "not integration"
 ```
 
-This matches the canonical CI command documented in [CI_TEST_COVERAGE.md](CI_TEST_COVERAGE.md).
+This matches the canonical CI command documented in [CI_TEST_COVERAGE.md](history/CI_TEST_COVERAGE.md).
 
 **Integration tests against Pebble (explicit run):**
 
@@ -134,4 +133,4 @@ This builds the `test` image, starts a local [Pebble](https://github.com/letsenc
 ACME server alongside it, and runs the CI-aligned non-integration test selection.
 Use the explicit integration command above when you want Pebble-only integration coverage.
 
-See also: [Docker test flow](./DOCKER_TEST_FLOW.md) for a detailed walkthrough.
+See also: [Docker test flow](history/DOCKER_TEST_FLOW.md) for a detailed walkthrough.

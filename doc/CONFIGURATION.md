@@ -12,12 +12,11 @@ All settings are read from environment variables or `.env`. Any variable can be 
 ## Canonicality
 
 - **Canonical for**: Configuration field reference, defaults, valid values, environment variables
-- **Not canonical for**: Setup instructions (→ [SETUP.md](SETUP.md)), operational guidance (→ [WIKI_OPERATIONS.md](WIKI_OPERATIONS.md)), CA-specific setup (→ [CA_PROVIDERS.md](CA_PROVIDERS.md))
+- **Not canonical for**: Setup instructions (→ [SETUP.md](SETUP.md)), operational guidance (→ [OPERATIONS.md](OPERATIONS.md)), CA-specific setup (→ [CA_PROVIDERS.md](CA_PROVIDERS.md))
 
 ## See also
 
-- Wiki home: [WIKI_HOME.md](WIKI_HOME.md)
-- Operations hub: [WIKI_OPERATIONS.md](WIKI_OPERATIONS.md)
+- Operations hub: [OPERATIONS.md](OPERATIONS.md)
 - Usage guide: [USAGE.md](USAGE.md)
 - Security constraints: [SECURITY.md](SECURITY.md)
 

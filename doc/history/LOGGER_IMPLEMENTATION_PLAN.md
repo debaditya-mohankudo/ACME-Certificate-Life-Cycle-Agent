@@ -131,5 +131,5 @@ Using a `logging.Filter` (not just Formatter) ensures the run ID is:
 
 - [OBSERVABILITY.md](OBSERVABILITY.md) — Full observability and logging strategy
 - [WIKI_OPERATIONS.md](WIKI_OPERATIONS.md) — Logging section in operations hub
-- Source: [logger.py](../logger.py)
-- Tests: [tests/test_logger_singleton.py](../tests/test_logger_singleton.py)
+- Source: [logger.py](../../logger.py)
+- Tests: [tests/test_logger_singleton.py](../../tests/test_logger_singleton.py)

@@ -14,14 +14,12 @@ where in the code it lives, and what threat it addresses.
 ## Canonicality
 
 - **Canonical for**: Security design, key isolation, atomic writes, LLM validation, audit trails, container hardening
-- **Not canonical for**: RFC compliance details (→ [RFC_COMPLIANCE.md](RFC_COMPLIANCE.md)), test coverage (→ [CI_TEST_COVERAGE.md](CI_TEST_COVERAGE.md)), configuration (→ [CONFIGURATION.md](CONFIGURATION.md))
+- **Not canonical for**: RFC compliance details (→ [RFC_COMPLIANCE.md](design/RFC_COMPLIANCE.md)), test coverage (→ [CI_TEST_COVERAGE.md](history/CI_TEST_COVERAGE.md)), configuration (→ [CONFIGURATION.md](CONFIGURATION.md))
 
 ## See also
 
-- Wiki home: [WIKI_HOME.md](WIKI_HOME.md)
-- Security & quality hub: [WIKI_SECURITY_QUALITY.md](WIKI_SECURITY_QUALITY.md)
-- RFC compliance mapping: [RFC_COMPLIANCE.md](RFC_COMPLIANCE.md)
-- Architecture constitution: [DESIGN_PRINCIPLES.md](DESIGN_PRINCIPLES.md)
+- RFC compliance mapping: [RFC_COMPLIANCE.md](design/RFC_COMPLIANCE.md)
+- Architecture constitution: [DESIGN_PRINCIPLES.md](design/DESIGN_PRINCIPLES.md)
 
 ## Retrieval keywords
 

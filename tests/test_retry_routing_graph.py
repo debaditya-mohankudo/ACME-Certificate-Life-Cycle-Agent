@@ -1,6 +1,6 @@
 """
 Regression tests for task:0b35f55f — retry/skip routing in the ACME renewal
-graph, built from the probe in doc/REVIEW_OPERATOR_2026-12-07.md.
+graph, built from the probe in doc/history/REVIEW_OPERATOR_2026-12-07.md.
 
 The real build_graph, routers, error_handler, pick_next_domain and
 retry_scheduler run; only the I/O nodes are faked. "a.test" always fails its

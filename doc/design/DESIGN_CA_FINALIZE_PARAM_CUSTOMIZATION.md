@@ -2,11 +2,9 @@
 
 ## See also
 
-- Wiki home: [WIKI_HOME.md](WIKI_HOME.md)
-- Architecture hub: [WIKI_ARCHITECTURE.md](WIKI_ARCHITECTURE.md)
 - Stateless client rationale: [DESIGN_STATEFUL_CLIENT_ANALYSIS.md](DESIGN_STATEFUL_CLIENT_ANALYSIS.md)
-- [`acme/client.py`](../acme/client.py) — client implementation
-- [`main.py`](../main.py) — CLI override precedent (`--ca-provider`, `--acme-directory-url`)
+- [`acme/client.py`](../../acme/client.py) — client implementation
+- [`main.py`](../../main.py) — CLI override precedent (`--ca-provider`, `--acme-directory-url`)
 - taskfw `task:1490d568` — scoping/grooming record for this design
 
 **Date:** 2026-08-19

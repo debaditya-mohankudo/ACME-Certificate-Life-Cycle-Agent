@@ -5,7 +5,7 @@
 - Wiki home: [WIKI_HOME.md](WIKI_HOME.md)
 - Security & quality hub: [WIKI_SECURITY_QUALITY.md](WIKI_SECURITY_QUALITY.md)
 - CI test coverage: [CI_TEST_COVERAGE.md](CI_TEST_COVERAGE.md)
-- Configuration reference: [CONFIGURATION.md](CONFIGURATION.md)
+- Configuration reference: [CONFIGURATION.md](../CONFIGURATION.md)
 
 ## Log output
 

@@ -2,8 +2,7 @@
 
 ## See also
 
-- Wiki home: [WIKI_HOME.md](WIKI_HOME.md)
-- Operations hub: [WIKI_OPERATIONS.md](WIKI_OPERATIONS.md)
+- Operations hub: [OPERATIONS.md](OPERATIONS.md)
 - Configuration reference: [CONFIGURATION.md](CONFIGURATION.md)
 - Runtime flow: [HOW_IT_WORKS.md](HOW_IT_WORKS.md)
 
@@ -126,4 +125,4 @@ If a certificate file is not found, revocation fails for that domain and continu
 python mcp_server.py
 ```
 
-See [MCP server usage](./MCP_SERVER.md) for the tool list and integration notes.
+See [MCP server usage](MCP_SERVER.md) for the tool list and integration notes.

@@ -1,14 +1,13 @@
 # ACME Challenge Modes
 
-> **This page is a short reference.** For the full guide — mode details, port-80 Linux solutions, scenario examples, and troubleshooting — see [HTTP_CHALLENGE_CONFIGURATION.md](HTTP_CHALLENGE_CONFIGURATION.md) and [DNS_01_IMPLEMENTATION_PLAN.md](DNS_01_IMPLEMENTATION_PLAN.md).
+> **This page is a short reference.** For the full guide — mode details, port-80 Linux solutions, scenario examples, and troubleshooting — see [HTTP_CHALLENGE_CONFIGURATION.md](HTTP_CHALLENGE_CONFIGURATION.md) and [DNS_01_IMPLEMENTATION_PLAN.md](history/DNS_01_IMPLEMENTATION_PLAN.md).
 
 ## See also
 
-- Wiki home: [WIKI_HOME.md](WIKI_HOME.md)
-- Operations hub: [WIKI_OPERATIONS.md](WIKI_OPERATIONS.md)
+- Operations hub: [OPERATIONS.md](OPERATIONS.md)
 - HTTP-01 configuration guide: [HTTP_CHALLENGE_CONFIGURATION.md](HTTP_CHALLENGE_CONFIGURATION.md)
 - HTTP-01 protocol mechanics: [HTTP_01_VALIDATION_EXPLAINED.md](HTTP_01_VALIDATION_EXPLAINED.md)
-- DNS-01 implementation: [DNS_01_IMPLEMENTATION_PLAN.md](DNS_01_IMPLEMENTATION_PLAN.md)
+- DNS-01 implementation: [DNS_01_IMPLEMENTATION_PLAN.md](history/DNS_01_IMPLEMENTATION_PLAN.md)
 
 ---
 
@@ -66,4 +65,4 @@ DNS_PROVIDER=cloudflare
 CLOUDFLARE_API_TOKEN=your_token_here
 ```
 
-See [DNS_01_IMPLEMENTATION_PLAN.md](DNS_01_IMPLEMENTATION_PLAN.md) for provider-specific setup and additional configuration options.
+See [DNS_01_IMPLEMENTATION_PLAN.md](history/DNS_01_IMPLEMENTATION_PLAN.md) for provider-specific setup and additional configuration options.

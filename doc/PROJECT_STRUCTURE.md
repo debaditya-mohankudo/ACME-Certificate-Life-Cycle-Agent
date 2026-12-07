@@ -10,14 +10,13 @@
 ## Canonicality
 
 - **Canonical for**: Directory tree, file locations, module organization, high-level structure
-- **Not canonical for**: Code implementation details (→ specific module files), architectural decisions (→ [DESIGN_PRINCIPLES.md](DESIGN_PRINCIPLES.md)), node architecture (→ [NODE_IMPLEMENTATION_ANALYSIS.md](NODE_IMPLEMENTATION_ANALYSIS.md))
+- **Not canonical for**: Code implementation details (→ specific module files), architectural decisions (→ [DESIGN_PRINCIPLES.md](design/DESIGN_PRINCIPLES.md)), node architecture (→ [NODE_IMPLEMENTATION_ANALYSIS.md](history/NODE_IMPLEMENTATION_ANALYSIS.md))
 
 ## See also
 
-- Wiki home: [WIKI_HOME.md](WIKI_HOME.md)
-- Operations hub: [WIKI_OPERATIONS.md](WIKI_OPERATIONS.md)
+- Operations hub: [OPERATIONS.md](OPERATIONS.md)
 - System flow: [HOW_IT_WORKS.md](HOW_IT_WORKS.md)
-- Architecture principles: [DESIGN_PRINCIPLES.md](DESIGN_PRINCIPLES.md)
+- Architecture principles: [DESIGN_PRINCIPLES.md](design/DESIGN_PRINCIPLES.md)
 
 ```
 acme-agent/

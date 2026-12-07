@@ -2,8 +2,7 @@
 
 ## See also
 
-- Wiki home: [WIKI_HOME.md](WIKI_HOME.md)
-- Operations hub: [WIKI_OPERATIONS.md](WIKI_OPERATIONS.md)
+- Operations hub: [OPERATIONS.md](OPERATIONS.md)
 - Configuration reference: [CONFIGURATION.md](CONFIGURATION.md)
 - Usage guide: [USAGE.md](USAGE.md)
 
@@ -59,4 +58,4 @@ The renewal planner runs deterministically out of the box (`LLM_DISABLED=true`),
 so no LLM provider or API key is needed; see
 [CONFIGURATION.md](CONFIGURATION.md) for the `LLM_*` options.
 
-All available options are documented in [`.env.example`](../.env.example) and the [Configuration reference](./CONFIGURATION.md).
+All available options are documented in [`.env.example`](../.env.example) and the [Configuration reference](CONFIGURATION.md).

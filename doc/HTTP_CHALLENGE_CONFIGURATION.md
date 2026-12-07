@@ -2,8 +2,7 @@
 
 ## See also
 
-- Wiki home: [WIKI_HOME.md](WIKI_HOME.md)
-- Operations hub: [WIKI_OPERATIONS.md](WIKI_OPERATIONS.md)
+- Operations hub: [OPERATIONS.md](OPERATIONS.md)
 - Quick reference: [HTTP_CHALLENGE_MODES.md](HTTP_CHALLENGE_MODES.md)
 - Protocol mechanics: [HTTP_01_VALIDATION_EXPLAINED.md](HTTP_01_VALIDATION_EXPLAINED.md)
 - Configuration reference: [CONFIGURATION.md](CONFIGURATION.md)

@@ -160,7 +160,7 @@ User: "Is DNS-01 secure and well-tested?"
   ↓
 WIKI_HOME.md → WIKI_SECURITY_QUALITY.md
   → FEATURE_MATRIX.md shows test coverage per feature
-  → Click [SECURITY.md](SECURITY.md) (now has "Canonicality" section)
+  → Click [SECURITY.md](../SECURITY.md) (now has "Canonicality" section)
   → Click [CI_TEST_COVERAGE.md](CI_TEST_COVERAGE.md) (now has metadata)
   → See "Last reviewed: 2026-02-27" + explicit test counts
   → (5 minutes)

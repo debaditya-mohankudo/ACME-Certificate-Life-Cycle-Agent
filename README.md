@@ -10,24 +10,14 @@ An intelligent, agentic TLS certificate manager built on **LangGraph** and **Cla
 
 | Topic | Link |
 |---|---|
-| Docs wiki home | [WIKI_HOME.md](doc/WIKI_HOME.md) |
-| How it works | [HOW_IT_WORKS.md](doc/HOW_IT_WORKS.md) |
-| Project structure | [PROJECT_STRUCTURE.md](doc/PROJECT_STRUCTURE.md) |
 | Setup (includes prerequisites) | [SETUP.md](doc/SETUP.md) |
-| Running with Docker | [DOCKER.md](doc/DOCKER.md) |
-| Usage | [USAGE.md](doc/USAGE.md) |
-| MCP server usage | [MCP_SERVER.md](doc/MCP_SERVER.md) |
-| Pebble testing server | [PEBBLE_TESTING_SERVER.md](doc/PEBBLE_TESTING_SERVER.md) |
 | Configuration reference | [CONFIGURATION.md](doc/CONFIGURATION.md) |
-| Certificate revocation | [REVOCATION_IMPLEMENTATION.md](doc/REVOCATION_IMPLEMENTATION.md) |
-| Certificate storage layout | [CERTIFICATE_STORAGE.md](doc/CERTIFICATE_STORAGE.md) |
-| HTTP-01 challenge modes | [HTTP_CHALLENGE_MODES.md](doc/HTTP_CHALLENGE_MODES.md) |
-| HTTP-01 validation explained | [HTTP_01_VALIDATION_EXPLAINED.md](doc/HTTP_01_VALIDATION_EXPLAINED.md) |
-| LLM nodes and provider support | [LLM_NODES.md](doc/LLM_NODES.md) |
-| Let's Encrypt | [LETS_ENCRYPT.md](doc/LETS_ENCRYPT.md) |
-| Observability | [OBSERVABILITY.md](doc/OBSERVABILITY.md) |
+| Usage, CLI flags and exit codes | [USAGE.md](doc/USAGE.md) |
+| Operations and troubleshooting | [OPERATIONS.md](doc/OPERATIONS.md) |
 | Security considerations | [SECURITY.md](doc/SECURITY.md) |
-| Dependencies | [DEPENDENCIES.md](doc/DEPENDENCIES.md) |
+| CA providers | [CA_PROVIDERS.md](doc/CA_PROVIDERS.md) |
+
+`OPERATIONS.md` indexes the rest (Docker, Pebble, MCP, revocation, challenge modes, architecture).
 
 ## Quick CLI examples
 
