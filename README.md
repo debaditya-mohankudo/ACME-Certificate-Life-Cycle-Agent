@@ -31,8 +31,11 @@ python main.py --generate-test-cert example.com --days 90
 python main.py --revoke-cert example.com --reason 4
 # Deterministic mode (no LLM API calls)
 LLM_DISABLED=true python main.py --once
+# MCP server: renewal, expiry and status queries only (see OPERATIONS.md)
 python mcp_server.py
 ```
+
+Revocation (`--revoke-cert`) and test-certificate generation (`--generate-test-cert`) are CLI-only: the MCP server deliberately offers neither, and its write tools take no CA override.
 
 Non-technical users running this repo in Claude Code can instead say "enroll a certificate for my domain" to invoke the guided `enroll-cert` skill (`.claude/skills/enroll-cert/`), which collects the needed inputs in plain English and diagnoses challenge failures (DNS/HTTP checks) automatically.
 
