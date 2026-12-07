@@ -392,14 +392,14 @@
         "main.py:get_domain_statuses",
         "tests/test_cli_overrides.py:test_cli_expiring_within_uses_explicit_window_not_threshold",
         "tests/test_cli_overrides.py:test_cli_expiring_json_is_one_sorted_object",
-        "tests/test_cli_overrides.py:test_status_boundary_matches_scanner_renewal_rule",
+        "tests/test_cli_overrides.py:test_boundary_agrees_across_planner_scanner_status_and_expiring",
         "agent/nodes/scanner.py"
       ],
       "invariants": [
         "--expiring, its deprecated alias --expiring-in-30-days, and --domain-status never mutate cert store or contact ACME servers",
         "--json is accepted only with the expiring queries (otherwise a usage error, exit 1) and prints one sort_keys object {domains, within_days}, including when the list is empty",
         "--expiring-within N queries with exactly N days, never RENEWAL_THRESHOLD_DAYS",
-        "Query surfaces agree with the planner at the boundary: expiring_soon and --expiring mean days < RENEWAL_THRESHOLD_DAYS (the scanner's needs_renewal rule), so --expiring queries the inclusive window threshold - 1"
+        "Query surfaces agree with the planner at the boundary: the planner, scanner needs_renewal, expiring_soon and --expiring all mean days <= RENEWAL_THRESHOLD_DAYS"
       ],
       "last_validated": "2026-12-07T09:13:09.566090+00:00",
       "module": "main.py",

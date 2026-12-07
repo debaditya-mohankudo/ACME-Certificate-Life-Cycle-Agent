@@ -67,7 +67,7 @@ class CertificateScannerNode:
                 try:
                     expiry = fs.parse_expiry(pem)
                     days = fs.days_until_expiry(expiry)
-                    needs_renewal = days < threshold
+                    needs_renewal = days <= threshold
                     status = "URGENT" if days < 7 else ("ROUTINE" if needs_renewal else "OK")
                     logger.info(
                         "  %s → expires %s (%d days) — %s",

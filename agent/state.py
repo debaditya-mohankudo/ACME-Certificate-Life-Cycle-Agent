@@ -29,7 +29,7 @@ class CertRecord(TypedDict):
     key_path: Optional[str]              # Path to privkey.pem
     expiry_date: Optional[str]           # ISO-8601 UTC string parsed from cert
     days_until_expiry: Optional[int]     # Computed at scan time
-    needs_renewal: bool                  # True when < renewal_threshold_days remain
+    needs_renewal: bool                  # True when <= renewal_threshold_days remain
     detected_ca_provider: Optional[str]  # CA that issued the existing cert (advisory)
     # ── ARI (RFC 9773), written only by renewal_info_fetcher; absent = no ARI signal ──
     ari_cert_id: NotRequired[Optional[str]]       # RFC 9773 §4.1 ID, computed offline from cert.pem
