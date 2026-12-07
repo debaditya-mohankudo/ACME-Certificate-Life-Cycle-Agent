@@ -6,6 +6,7 @@ Tests cover:
 - CA provider validation
 - ACME directory URL validation
 - Exception handling in all tools
+- No MCP revocation tool; write tools take no CA override
 """
 from __future__ import annotations
 
@@ -188,21 +189,11 @@ class TestExceptionHandling:
         """Verify renew_once tool returns error dict on exception."""
         def raise_error(**kwargs):
             raise RuntimeError("Renewal failed")
-        
-        monkeypatch.setattr(mcp_server, "_resolve_ca_inputs", raise_error)
-        
-        result = asyncio.run(mcp_server.renew_once(ca_input_mode="config"))
-        assert result["status"] == "failed"
-        assert "error" in result
 
-    def test_revoke_cert_handles_exception(self, monkeypatch):
-        """Verify revoke_cert tool returns error dict on exception."""
-        def raise_error(**kwargs):
-            raise RuntimeError("Revocation failed")
-        
-        monkeypatch.setattr(mcp_server, "_resolve_ca_inputs", raise_error)
-        
-        result = asyncio.run(mcp_server.revoke_cert(ca_input_mode="config", domains=["test.com"]))
+        monkeypatch.setattr(mcp_server, "_run_renew_once", raise_error)
+        monkeypatch.setattr(mcp_server, "_operation_lock", _noop_operation_lock)
+
+        result = asyncio.run(mcp_server.renew_once())
         assert result["status"] == "failed"
         assert "error" in result
 
@@ -219,21 +210,34 @@ class TestExceptionHandling:
         assert "error" in result
 
 
-class TestValidateReason:
-    """Test RFC 5280 revocation reason validation."""
+class TestIrreversibleActionsNotExposed:
+    """An LLM client must not be able to revoke, nor redirect a write to another CA."""
 
-    def test_valid_reasons_accepted(self):
-        """Verify valid RFC 5280 reasons are accepted."""
-        for reason in [0, 1, 4, 5]:
-            result = mcp_server._validate_reason(reason)
-            assert result == reason
+    def test_no_revoke_tool_is_registered(self):
+        names = {t.name for t in asyncio.run(mcp_server.mcp.list_tools())}
+        assert not {n for n in names if "revoke" in n.lower()}
+        assert "renew_once" in names  # the listing itself works
 
-    def test_invalid_reasons_rejected(self):
-        """Verify invalid reasons are rejected."""
-        for reason in [2, 3, 6, 7, 8, -1, 100]:
-            with pytest.raises(ValueError) as excinfo:
-                mcp_server._validate_reason(reason)
-            assert "0, 1, 4, 5" in str(excinfo.value)
+    def test_write_tools_take_no_ca_override(self):
+        tools = {t.name: t for t in asyncio.run(mcp_server.mcp.list_tools())}
+        for name in ("renew_once", "generate_test_cert"):
+            props = tools[name].inputSchema.get("properties", {})
+            assert not {"acme_directory_url", "ca_provider", "ca_input_mode"} & set(props), name
+
+    def test_renew_once_uses_the_configured_settings(self, monkeypatch):
+        import config
+
+        seen = {}
+
+        def fake_run(domains, checkpoint, settings=None):
+            seen["settings"] = settings
+            return {}
+
+        monkeypatch.setattr(mcp_server, "_run_renew_once", fake_run)
+        monkeypatch.setattr(mcp_server, "_operation_lock", _noop_operation_lock)
+        result = asyncio.run(mcp_server.renew_once())
+        assert result["status"] == "success"
+        assert seen["settings"] is config.settings
 
 
 # ============================================================================

@@ -163,16 +163,15 @@ def test_revoke_any_failed_domain_exits_2(monkeypatch):
     assert exc.value.code == main.EXIT_DOMAINS_FAILED
 
 
-def test_mcp_revoke_keeps_state_on_failed_domains(monkeypatch, tmp_path):
+def test_run_revocation_returns_state_on_failed_domains(monkeypatch, tmp_path):
     """run_revocation returns the state; only the CLI handler exits."""
     import agent.revocation_graph
-    import mcp_server
 
     final_state = {"revoked_domains": [], "failed_revocations": ["a.example.com"]}
     monkeypatch.setattr(
         agent.revocation_graph, "build_revocation_graph", _fake_graph_returning(final_state)
     )
-    result = mcp_server._run_revoke(
-        domains=["a.example.com"], reason=0, checkpoint=False, settings=_fake_settings(tmp_path)
+    result = main.run_revocation(
+        domains=["a.example.com"], reason=0, use_checkpoint=False, settings=_fake_settings(tmp_path)
     )
     assert result["failed_revocations"] == ["a.example.com"]

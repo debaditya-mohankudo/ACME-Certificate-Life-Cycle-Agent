@@ -56,15 +56,7 @@ This document captures the implementation details added to expose this project a
      - `failed_renewals`
      - `error_log`
 
-5. `revoke_cert(domains: string[], reason?: 0|1|4|5, checkpoint?: bool)`
-   - Calls existing revocation flow via `main.run_revocation(...)`.
-   - Validates reason code in MCP layer.
-   - Returns compact outcome:
-     - `revoked_domains`
-     - `failed_revocations`
-     - `error_log`
-
-6. `generate_test_cert(domain: string, days: int)`
+5. `generate_test_cert(domain: string, days: int)`
    - Generates self-signed test certificate for a domain.
    - Supports negative `days` to create expired test certs.
    - Validates domain to prevent path traversal attacks.
@@ -109,7 +101,7 @@ This document captures the implementation details added to expose this project a
 The MCP layer reuses existing `main.py` entrypoints and does not alter graph topology.
 
 - Renewal path: existing `build_graph()` flow unchanged.
-- Revocation path: existing `build_revocation_graph()` flow unchanged.
+- Revocation is not exposed over MCP (irreversible; an LLM client must not trigger it). Operators use `--revoke-cert` or the plan/approve/run manifest flow.
 - Retry semantics remain in existing nodes (`error_handler` + `retry_scheduler`).
 - No new ACME concurrency introduced.
 
@@ -140,7 +132,7 @@ This allows MCP-enabled VS Code chat/agent tooling to launch the project server 
 - File: `scripts/mcp_smoke_test.py`
 - Uses MCP Python client (`stdio_client` + `ClientSession`) to validate:
   1. Server initializes
-  2. Expected tools are registered (`health`, `renew_once`, `revoke_cert`, `generate_test_cert`, `list_managed_domains`, `expiring_in_30_days`, `expiring_within`, `domain_status`, `read_cert_details`)
+  2. Expected tools are registered (`health`, `renew_once`, `generate_test_cert`, `list_managed_domains`, `expiring_in_30_days`, `expiring_within`, `domain_status`, `read_cert_details`)
   3. `health` tool executes successfully
 
 ### Safe default command
@@ -153,7 +145,6 @@ uv run python scripts/mcp_smoke_test.py
 
 ```bash
 uv run python scripts/mcp_smoke_test.py --run-renew
-uv run python scripts/mcp_smoke_test.py --run-revoke --revoke-domains example.com --reason 4
 ```
 
 ## Documentation updates made

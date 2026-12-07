@@ -48,13 +48,15 @@ async def _run(args: argparse.Namespace) -> int:
             expected_tools = {
                 "health",
                 "renew_once",
-                "revoke_cert",
                 "expiring_in_30_days",
                 "domain_status",
             }
             missing = expected_tools - available_tools
             if missing:
                 raise RuntimeError(f"Missing expected tools: {sorted(missing)}")
+            revoking = sorted(n for n in available_tools if "revoke" in n.lower())
+            if revoking:
+                raise RuntimeError(f"MCP must not expose revocation: {revoking}")
 
             health_result = await session.call_tool("health", {"ca_input_mode": "config"})
             if health_result.isError:
@@ -66,10 +68,7 @@ async def _run(args: argparse.Namespace) -> int:
             print(f"[OK] health provider={health.get('provider')} llm_provider={health.get('llm_provider')}")
 
             if args.run_renew:
-                renew_args: dict[str, Any] = {
-                    "checkpoint": args.checkpoint,
-                    "ca_input_mode": "config",
-                }
+                renew_args: dict[str, Any] = {"checkpoint": args.checkpoint}
                 if args.domains:
                     renew_args["domains"] = args.domains
                 renew_result = await session.call_tool("renew_once", renew_args)
@@ -84,28 +83,6 @@ async def _run(args: argparse.Namespace) -> int:
                     )
                 )
 
-            if args.run_revoke:
-                if not args.revoke_domains:
-                    raise RuntimeError("--run-revoke requires --revoke-domains")
-                revoke_result = await session.call_tool(
-                    "revoke_cert",
-                    {
-                        "domains": args.revoke_domains,
-                        "reason": args.reason,
-                        "checkpoint": args.checkpoint,
-                        "ca_input_mode": "config",
-                    },
-                )
-                if revoke_result.isError:
-                    raise RuntimeError("revoke_cert tool returned isError=true")
-                revoke = _parse_json_text(_first_text(revoke_result))
-                print(
-                    "[OK] revoke_cert revoked=%s failed=%s"
-                    % (
-                        len(revoke.get("revoked_domains", [])),
-                        len(revoke.get("failed_revocations", [])),
-                    )
-                )
 
     print("[PASS] MCP smoke test completed")
     return 0
@@ -114,23 +91,7 @@ async def _run(args: argparse.Namespace) -> int:
 def _build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="Smoke test the local MCP server")
     parser.add_argument("--run-renew", action="store_true", help="Also call renew_once")
-    parser.add_argument("--run-revoke", action="store_true", help="Also call revoke_cert")
     parser.add_argument("--domains", nargs="+", help="Domains to pass to renew_once")
-    parser.add_argument(
-        "--revoke-domains",
-        nargs="+",
-        help="Domains to pass to revoke_cert (required with --run-revoke)",
-    )
-    parser.add_argument(
-        "--reason",
-        type=int,
-        default=0,
-        choices=[0, 1, 4, 5],
-        help=(
-            "Revocation reason code: "
-            "0=unspecified, 1=keyCompromise, 4=superseded, 5=cessationOfOperation"
-        ),
-    )
     parser.add_argument("--checkpoint", action="store_true", help="Enable checkpoint mode")
     return parser
 

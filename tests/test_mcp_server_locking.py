@@ -32,15 +32,6 @@ def test_mutating_tools_always_request_operation_lock(monkeypatch):
             "error_log": [],
         },
     )
-    monkeypatch.setattr(
-        mcp_server,
-        "_run_revoke",
-        lambda domains, reason, checkpoint, settings=None: {
-            "revoked_domains": domains,
-            "failed_revocations": [],
-            "error_log": [],
-        },
-    )
 
     import config
 
@@ -56,12 +47,11 @@ def test_mutating_tools_always_request_operation_lock(monkeypatch):
         )
 
         asyncio.run(mcp_server.health(ca_input_mode="config"))
-        asyncio.run(mcp_server.renew_once(ca_input_mode="config", domains=["a.example.com"]))
-        asyncio.run(mcp_server.revoke_cert(ca_input_mode="config", domains=["a.example.com"], reason=0))
+        asyncio.run(mcp_server.renew_once(domains=["a.example.com"]))
     finally:
         config.settings = original_settings
 
-    assert calls == [True, True, True]
+    assert calls == [True, True]
 
 
 def test_read_only_tools_are_not_serialized(monkeypatch):

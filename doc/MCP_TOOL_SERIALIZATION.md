@@ -13,7 +13,7 @@ This document explains why serializing MCP tool execution is beneficial for the 
 The MCP server exposes tools that run in a single Python process and can:
 
 - mutate process-level configuration (`config.settings`)
-- execute ACME protocol operations (`renew_once`, `revoke_cert`)
+- execute ACME protocol operations (`renew_once`)
 - read certificate state (`list_managed_domains`, `expiring_in_30_days`, `expiring_within`, `domain_status`, `read_cert_details`)
 
 Because some tools share global process state, concurrent execution can create race conditions unless coordinated.
@@ -77,7 +77,7 @@ The main trade-off is reduced throughput for concurrent requests. In this projec
 ## Current Policy
 
 Mutating tools are serialized with a process-wide `asyncio.Lock`:
-- `health`, `renew_once`, `revoke_cert`, `generate_test_cert`
+- `health`, `renew_once`, `generate_test_cert`
 
 Read-only tools skip the lock and execute concurrently:
 - `list_managed_domains`, `expiring_in_30_days`, `expiring_within`, `domain_status`, `read_cert_details`

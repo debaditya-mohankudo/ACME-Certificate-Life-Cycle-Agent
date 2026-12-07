@@ -541,7 +541,7 @@ response to an LLM failure.
 ## 12. MCP Server Security Controls
 
 The MCP server in [mcp_server.py](../mcp_server.py) exposes operational tools for
-renewal, revocation, status, and test certificate generation. Security controls are
+renewal, status, and test certificate generation. It does not expose revocation. Security controls are
 enforced at MCP entrypoints before graph execution.
 
 ### Input validation and allowlisting
@@ -554,8 +554,14 @@ All CA-related MCP inputs are validated in `_resolve_ca_inputs()`:
 | Provider allowlist | `ca_provider` must be one of known providers | Arbitrary provider injection |
 | Directory URL scheme check | `acme_directory_url` must begin with `http://` or `https://` | Non-network URI abuse (e.g., `file://`) |
 
-Revocation reasons are validated by `_validate_reason()` and restricted to
-`0, 1, 4, 5`.
+**Irreversible and CA-redirecting actions are not offered to MCP clients.**
+Revocation cannot be undone and an LLM client is not an authority to decide it,
+so there is no MCP revocation tool; revocation is a human-run CLI
+(`--revoke-cert`) or the plan/approve/run manifest flow. Tools that write
+(`renew_once`) take no CA override and always use the configured directory;
+only `health`, which has no side effects, accepts `ca_input_mode="custom"`.
+`tests/test_mcp_server_security.py::TestIrreversibleActionsNotExposed` fails if
+a revoke tool is registered or a write tool gains a CA parameter.
 
 These controls are covered by
 [tests/test_mcp_server_security.py](../tests/test_mcp_server_security.py).
@@ -578,7 +584,6 @@ Mutating tools are serialized with a process-wide async lock via
 
 - `health`
 - `renew_once`
-- `revoke_cert`
 - `generate_test_cert`
 
 Read-only tools explicitly do not acquire serialization (`required=False`):

@@ -3,14 +3,18 @@ MCP server exposing ACME lifecycle services as tools.
 
 Tools:
   - health: configuration/provider sanity check (no side effects)
-  - renew_once: run one renewal cycle
-  - revoke_cert: revoke one or more certificates
+  - renew_once: run one renewal cycle against the configured CA only
   - expiring_in_30_days: list domains with certs expiring in <= 30 days
   - expiring_within: list domains with certs expiring within N days (configurable)
   - domain_status: get cert status for one or more domains
   - list_managed_domains: return the configured managed domain list
   - read_cert_details: rich cert inspection — SANs, issuer, serial, CA, validity dates
   - generate_test_cert: generate self-signed test certificate with configurable validity
+
+Deliberately absent: revocation. It is irreversible, so it is not offered to an
+LLM client at all; an operator revokes through the CLI (--revoke-cert) or the
+plan/approve/run manifest flow. Tools that write never take a CA override:
+only the no-side-effect health check may be pointed at a custom directory.
 """
 from __future__ import annotations
 
@@ -111,12 +115,6 @@ def _build_effective_settings(
     )
 
 
-def _validate_reason(reason: int) -> int:
-    if reason not in {0, 1, 4, 5}:
-        raise ValueError("reason must be one of: 0, 1, 4, 5")
-    return reason
-
-
 def _validate_domain_for_cert_generation(domain: str) -> None:
     """Validate domain to prevent path traversal and directory escape attacks.
     
@@ -153,25 +151,6 @@ def _run_renew_once(domains: list[str] | None, checkpoint: bool, settings: Setti
         return run_once(domains=domains, use_checkpoint=checkpoint, settings=settings)
     except SystemExit as exc:
         raise RuntimeError(f"renew_once failed with exit code {exc.code}") from exc
-
-
-def _run_revoke(
-    domains: list[str],
-    reason: int,
-    checkpoint: bool,
-    settings: Settings | None = None,
-) -> dict[str, Any]:
-    from main import run_revocation
-
-    try:
-        return run_revocation(
-            domains=domains,
-            reason=reason,
-            use_checkpoint=checkpoint,
-            settings=settings,
-        )
-    except SystemExit as exc:
-        raise RuntimeError(f"revoke_cert failed with exit code {exc.code}") from exc
 
 
 def _run_expiring_in_30_days(domains: list[str] | None, settings: Settings | None = None) -> list[str]:
@@ -268,89 +247,30 @@ async def health(
 
 @mcp.tool()
 async def renew_once(
-    ca_input_mode: Literal["config", "custom"],
     domains: list[str] | None = None,
     checkpoint: bool = False,
-    ca_provider: str | None = None,
-    acme_directory_url: str | None = None,
 ) -> dict[str, Any]:
-    """Run one renewal cycle with explicit CA input mode."""
+    """Run one renewal cycle against the CA configured in config.py/.env.
+
+    Takes no CA override: a client cannot redirect a write to another directory.
+    """
     try:
-        resolved_provider, resolved_directory = _resolve_ca_inputs(
-            ca_input_mode=ca_input_mode,
-            ca_provider=ca_provider,
-            acme_directory_url=acme_directory_url,
-        )
-        effective_settings = _build_effective_settings(
-            ca_provider=resolved_provider,
-            acme_directory_url=resolved_directory,
-        )
+        import config
 
         async with _operation_lock(required=True):
-            with _temporary_settings_override(
-                settings_override=effective_settings,
-            ):
-                final_state = _run_renew_once(
-                    domains=domains,
-                    checkpoint=checkpoint,
-                    settings=effective_settings,
-                )
-                return {
-                    "status": "success",
-                    "completed_renewals": final_state.get("completed_renewals", []),
-                    "failed_renewals": final_state.get("failed_renewals", []),
-                    "error_log": final_state.get("error_log", []),
-                }
+            final_state = _run_renew_once(
+                domains=domains,
+                checkpoint=checkpoint,
+                settings=config.settings,
+            )
+            return {
+                "status": "success",
+                "completed_renewals": final_state.get("completed_renewals", []),
+                "failed_renewals": final_state.get("failed_renewals", []),
+                "error_log": final_state.get("error_log", []),
+            }
     except Exception as e:
         logger.exception("renew_once failed")
-        return {
-            "status": "failed",
-            "error": str(e),
-        }
-
-
-@mcp.tool()
-async def revoke_cert(
-    ca_input_mode: Literal["config", "custom"],
-    domains: list[str],
-    reason: int = 0,
-    checkpoint: bool = False,
-    ca_provider: str | None = None,
-    acme_directory_url: str | None = None,
-) -> dict[str, Any]:
-    """Revoke certs with explicit CA input mode (RFC 5280 reasons: 0,1,4,5)."""
-    try:
-        if not domains:
-            raise ValueError("domains must contain at least one domain")
-
-        resolved_provider, resolved_directory = _resolve_ca_inputs(
-            ca_input_mode=ca_input_mode,
-            ca_provider=ca_provider,
-            acme_directory_url=acme_directory_url,
-        )
-        effective_settings = _build_effective_settings(
-            ca_provider=resolved_provider,
-            acme_directory_url=resolved_directory,
-        )
-
-        async with _operation_lock(required=True):
-            with _temporary_settings_override(
-                settings_override=effective_settings,
-            ):
-                final_state = _run_revoke(
-                    domains=domains,
-                    reason=_validate_reason(reason),
-                    checkpoint=checkpoint,
-                    settings=effective_settings,
-                )
-                return {
-                    "status": "success",
-                    "revoked_domains": final_state.get("revoked_domains", []),
-                    "failed_revocations": final_state.get("failed_revocations", []),
-                    "error_log": final_state.get("error_log", []),
-                }
-    except Exception as e:
-        logger.exception("revoke_cert failed")
         return {
             "status": "failed",
             "error": str(e),
