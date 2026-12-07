@@ -13,7 +13,6 @@ challenge. Before the fix:
 """
 from __future__ import annotations
 
-from types import SimpleNamespace
 
 import pytest
 
@@ -77,7 +76,6 @@ def run_graph(monkeypatch):
     for name, fn in fakes.items():
         monkeypatch.setitem(registry.NODE_REGISTRY, name, _fake(fn))
     monkeypatch.setattr(retry_scheduler_module.time_module, "sleep", sleeps.append)
-    monkeypatch.setattr(graph_module, "settings", SimpleNamespace(CERT_ISSUANCE_MODE="acme"))
 
     def run(domains: list[str]):
         graph = graph_module.build_graph()

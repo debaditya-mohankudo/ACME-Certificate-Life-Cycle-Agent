@@ -43,16 +43,6 @@ package Requirements {
 
     part system : System;
 
-    requirement def SingleIssuanceModeRequirement {
-        doc /* Source: config.py. CERT_ISSUANCE_MODE resolves to exactly one
-             * of acme or spiffe, and exactly one of AcmeConfig or SpiffeConfig
-             * is instantiated per process. Mode-specific settings exist only
-             * on the object for that mode, so reading an ACME field in SPIFFE
-             * mode is an attribute error at the point of the mistake rather
-             * than a silently empty value carried into a protocol call. */
-    }
-    satisfy requirement SingleIssuanceModeRequirement by system.foundation;
-
     requirement def ExternalAccountBindingCompletenessRequirement {
         doc /* Source: config.py. For providers that require external account
              * binding, the key id and the HMAC key must both be present or
@@ -234,20 +224,6 @@ package Requirements {
              * the first refusal and leaving the rest live. */
     }
     satisfy requirement RevocationBestEffortRequirement by system.revocationWorkflow;
-
-    requirement def AttestationFailureIsTerminalRequirement {
-        doc /* Source: agent/graph.py, agent/nodes/spiffe_attestor.py. A failed
-             * attestation is never retried within the domain iteration, and
-             * the failure must still allow the loop to advance to the next
-             * domain.
-             *
-             * Not retrying is the point: attestation failing means the
-             * workload is not who it claims to be, and asking again does not
-             * change that. Renewal's retry policy would be actively wrong
-             * here, which is why the two modes are modelled as peers rather
-             * than sharing one failure path. */
-    }
-    satisfy requirement AttestationFailureIsTerminalRequirement by system.spiffeIssuance;
 
     requirement def CertificatePathConfinementRequirement {
         doc /* Source: mcp_server.py. A caller-supplied domain cannot contain

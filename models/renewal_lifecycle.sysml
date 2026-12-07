@@ -26,14 +26,7 @@ package RenewalLifecycle {
          * contrast, makes the same nextDomain/allDone decision a successful
          * store makes, with no wait. It must not go to pickNextDomain
          * unconditionally either: on an empty queue pickNextDomain is a no-op
-         * and the same domain would be re-ordered forever.
-         *
-         * Not modelled: the SPIFFE variant built by the same module. It shares
-         * the entry and terminus but replaces the whole middle, and drawing
-         * both here would suggest a single machine with optional states when
-         * the code compiles one or the other. Its distinguishing rule — a
-         * failed attestation is terminal for that domain, never retried —
-         * lives in the requirements model instead. */
+         * and the same domain would be re-ordered forever. */
 
     state def RenewalLifecycle {
         doc /* One run of the renewal agent, from scan to report. A loop over

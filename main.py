@@ -341,7 +341,7 @@ def parse_optional_keys(tokens: list[str]) -> dict[str, str]:
 
     Splits each token on the first ``:``; rejects tokens with no colon or an
     empty key as a parse error (fail fast, before any settings/network work).
-    Whitelist/`"csr"` validation happens later, in AcmeConfig.
+    Whitelist/`"csr"` validation happens later, in config.Settings.
     """
     parsed: dict[str, str] = {}
     for token in tokens:
@@ -360,18 +360,12 @@ def build_settings_from_override(
     optional_finalize_params: dict[str, str] | None = None,
     base_settings: Any | None = None,
 ) -> Any:
-    """Build an explicit AcmeConfig object from base settings plus optional overrides."""
+    """Build an explicit Settings object from base settings plus optional overrides."""
     import config
 
     effective_base = base_settings or config.settings
     if not ca_provider and not acme_directory_url and not optional_finalize_params:
         return effective_base
-
-    if not isinstance(effective_base, config.AcmeConfig):
-        raise ValueError(
-            "CA provider overrides only apply in acme mode "
-            f"(current CERT_ISSUANCE_MODE={effective_base.CERT_ISSUANCE_MODE!r})"
-        )
 
     data = effective_base.model_dump()
     if ca_provider is not None:
@@ -381,7 +375,7 @@ def build_settings_from_override(
     if optional_finalize_params:
         data["OPTIONAL_FINALIZE_PARAMS"] = optional_finalize_params
 
-    return config.AcmeConfig(**data)
+    return config.Settings(**data)
 
 
 def apply_runtime_settings_overrides(

@@ -1,13 +1,6 @@
 """ConfigScreen — edit CA_PROVIDER / MANAGED_DOMAINS / HTTP_CHALLENGE_MODE and
 persist to .env, then hot-reload config.settings in-process.
 
-ACME mode only, per explicit product scoping — this screen never reads or
-writes CERT_ISSUANCE_MODE/SPIFFE_* fields. If CERT_ISSUANCE_MODE=spiffe is
-ever active, opening this screen still shows/edits the ACME fields (they
-exist on-disk in .env regardless of which mode is currently active — see
-config.py's per-mode class split), it just doesn't affect which mode is
-selected.
-
 Uses python-dotenv's set_key (already a transitive dependency via
 pydantic-settings, no new dependency added) for safe, quoting-correct
 read-modify-write of individual .env keys, rather than hand-parsing the
@@ -68,7 +61,7 @@ class ConfigScreen(Screen):
             ).add_class("panel"),
             bordered(
                 Input(
-                    value=",".join(getattr(config.settings, "MANAGED_DOMAINS", []) or []),
+                    value=",".join(config.settings.MANAGED_DOMAINS),
                     placeholder="domain.com,other.com",
                     id="domains-input",
                 ),
@@ -86,12 +79,12 @@ class ConfigScreen(Screen):
 
     @staticmethod
     def _current_ca_provider() -> str:
-        value = getattr(config.settings, "CA_PROVIDER", "letsencrypt")
+        value = config.settings.CA_PROVIDER
         return value if value in {c[1] for c in CA_PROVIDER_CHOICES} else "letsencrypt"
 
     @staticmethod
     def _current_challenge_mode() -> str:
-        value = getattr(config.settings, "HTTP_CHALLENGE_MODE", "standalone")
+        value = config.settings.HTTP_CHALLENGE_MODE
         return value if value in {c[1] for c in CHALLENGE_MODE_CHOICES} else "standalone"
 
     def on_mount(self) -> None:
@@ -115,7 +108,7 @@ class ConfigScreen(Screen):
         try:
             self._validate_and_apply(ca_provider, domains, challenge_mode)
         except Exception as exc:
-            # e.g. AcmeConfig's own cross-field validators — "DNS mode
+            # e.g. config.Settings' own cross-field validators — "DNS mode
             # requires CLOUDFLARE_API_TOKEN", EAB-required-for-this-CA, etc.
             # Must not write .env or reload config.settings on failure —
             # validate-then-persist, not persist-then-validate, so a bad
@@ -152,7 +145,7 @@ class ConfigScreen(Screen):
         os.environ["MANAGED_DOMAINS"] = ",".join(domains)
         os.environ["HTTP_CHALLENGE_MODE"] = challenge_mode
         try:
-            config.settings = config.make_settings()
+            config.settings = config.Settings()
         except Exception:
             for key, value in original.items():
                 if value is None:

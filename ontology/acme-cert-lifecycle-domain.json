@@ -6,16 +6,15 @@
   },
   "bounded_contexts": {
     "ACME Protocol Flow": "RFC 8555 vocabulary: accounts, orders, authorizations, challenges, finalization. The wire-level exchange with the certificate authority, independent of how the agent decides to trigger it.",
-    "Agent Orchestration": "The LangGraph machinery that drives ACME Protocol Flow and SPIFFE Attestation Flow to completion: shared state, node callables, routers, and the two compiled graphs (renewal, revocation).",
-    "SPIFFE Attestation Flow": "The alternate, non-ACME issuance path: workload identity via SPIRE Agent's Workload API. Shares Agent Orchestration's state/graph shape but has almost no vocabulary in common with ACME Protocol Flow -- SVIDs and trust domains, not orders and challenges.",
-    "Certificate Lifecycle Management": "What happens to a certificate once key material exists: on-disk storage layout, expiry scanning, renewal planning/prioritisation, and revocation -- the concerns that exist regardless of which flow produced the certificate.",
-    "Configuration": "Settings resolution: which issuance mode is active, which CA provider and directory URL apply, and how operator input (env vars, CLI overrides, MCP call-scoped overrides) is validated and merged.",
+    "Agent Orchestration": "The LangGraph machinery that drives ACME Protocol Flow to completion: shared state, node callables, routers, and the two compiled graphs (renewal, revocation).",
+    "Certificate Lifecycle Management": "What happens to a certificate once key material exists: on-disk storage layout, expiry scanning, renewal planning/prioritisation, and revocation -- the concerns that exist apart from the protocol exchange that produced the certificate.",
+    "Configuration": "Settings resolution: which CA provider and directory URL apply, and how operator input (env vars, CLI overrides, MCP call-scoped overrides) is validated and merged.",
     "Compliance and Regulation": "The project's conformance surface: which RFCs it implements and to which clauses, where it deliberately chooses strictness, and what is out of scope. Cuts across ACME Protocol Flow and Certificate Lifecycle Management -- the spec obligations those contexts must meet, named separately from the code that meets them. doc/RFC_COMPLIANCE.md is the per-clause map; the section numbers cited throughout the other terms and in concept_store resolve against the RFCs collected here."
   },
   "terms": {
     "AgentState": {
       "bounded_context": "Agent Orchestration",
-      "definition": "The single TypedDict shared by both the renewal graph and the revocation graph. Every node reads and returns a partial slice of it; LangGraph merges partial returns into the running state. Carries ACME-flow fields (current_order, acme_account_url), SPIFFE-flow fields, and revocation fields side by side, though a given compiled graph only touches one subset. Never carries raw private key material -- only paths to it on disk.",
+      "definition": "The single TypedDict shared by both the renewal graph and the revocation graph. Every node reads and returns a partial slice of it; LangGraph merges partial returns into the running state. Carries ACME-flow fields (current_order, acme_account_url) and revocation fields side by side, though a given compiled graph only touches one subset. Never carries raw private key material -- only paths to it on disk.",
       "evidence": "agent/state.py:AgentState"
     },
     "AcmeOrder": {
@@ -50,7 +49,7 @@
     },
     "NodeCallable": {
       "bounded_context": "Agent Orchestration",
-      "definition": "The structural (Protocol, not inheritance) contract every graph node satisfies: callable with an AgentState, returns a dict of partial state updates. The thing that lets NODE_REGISTRY instantiate any registered class uniformly regardless of what ACME/SPIFFE/revocation step it implements.",
+      "definition": "The structural (Protocol, not inheritance) contract every graph node satisfies: callable with an AgentState, returns a dict of partial state updates. The thing that lets NODE_REGISTRY instantiate any registered class uniformly regardless of what ACME or revocation step it implements.",
       "evidence": "agent/nodes/base.py:NodeCallable"
     },
     "NodeRegistry": {
@@ -88,30 +87,10 @@
       "definition": "Routes after cert_revoker to one of retry (same domain, via retry_scheduler), next_domain, or all_done. A single domain's revocation failure -- fatal, or transient after exhausting its retry budget -- never halts the run; it is logged into failed_revocations and the loop advances.",
       "evidence": "agent/nodes/revocation_router.py:revocation_loop_router"
     },
-    "SpiffeAttestorNode": {
-      "bounded_context": "SPIFFE Attestation Flow",
-      "definition": "SPIFFE mode's analogue of the ACME account/order/challenge/csr/finalizer chain in one node: fetches an SVID for the current SPIFFE ID from the SPIRE Agent's Workload API over a local Unix socket, writes the private key to disk itself (mirroring CsrGeneratorNode's role), and populates current_order.full_chain_pem so the existing storage_manager node can be reused unchanged. A permission-denied response for an unregistered workload is expected non-fatal behaviour, treated the same as any other flow's recoverable error.",
-      "evidence": "agent/nodes/spiffe_attestor.py:SpiffeAttestorNode"
-    },
-    "SVID": {
-      "bounded_context": "SPIFFE Attestation Flow",
-      "definition": "SPIFFE Verifiable Identity Document: the cert + key pair the Workload API hands back for a given SPIFFE ID. The SPIFFE-flow equivalent of an ACME-issued certificate + AcmeOrder.certificate_url, but obtained via local attestation rather than a challenge/response protocol.",
-      "evidence": "agent/nodes/spiffe_attestor.py:SpiffeAttestorNode.run"
-    },
-    "AcmeConfig": {
+    "Settings": {
       "bounded_context": "Configuration",
-      "definition": "The pydantic settings class active when CERT_ISSUANCE_MODE=acme: CA_PROVIDER, ACME_DIRECTORY_URL resolution, MANAGED_DOMAINS, EAB credentials. Its fields do not exist at all on the settings object when SpiffeConfig is active instead -- accessing them raises AttributeError, there is no silent default.",
-      "evidence": "config.py:AcmeConfig"
-    },
-    "SpiffeConfig": {
-      "bounded_context": "Configuration",
-      "definition": "The pydantic settings class active when CERT_ISSUANCE_MODE=spiffe: SPIRE_AGENT_SOCKET_PATH, SPIFFE_TRUST_DOMAIN, MANAGED_SPIFFE_IDS. Mutually exclusive with AcmeConfig by construction, never both live in one process.",
-      "evidence": "config.py:SpiffeConfig"
-    },
-    "CertIssuanceMode": {
-      "bounded_context": "Configuration",
-      "definition": "The CERT_ISSUANCE_MODE value ('acme' or 'spiffe') that make_settings() dispatches on to construct exactly one of AcmeConfig/SpiffeConfig, and that build_graph() dispatches on to wire exactly one of the ACME or SPIFFE node sets into the compiled StateGraph. The single switch that determines which bounded context (ACME Protocol Flow vs SPIFFE Attestation Flow) is live for a process.",
-      "evidence": "config.py:_ModeBootstrap, agent/graph.py:build_graph"
+      "definition": "The single pydantic settings class, instantiated once as the config.settings singleton: CA_PROVIDER, ACME_DIRECTORY_URL resolution, MANAGED_DOMAINS, EAB credentials, challenge, storage and LLM fields. Validated at construction, so a bad combination fails before any network call; CLI and MCP overrides build a new instance rather than mutating fields.",
+      "evidence": "config.py:Settings"
     },
     "AcmeAccountKey": {
       "bounded_context": "ACME Protocol Flow",
@@ -120,8 +99,8 @@
     },
     "DomainPrivateKey": {
       "bounded_context": "Certificate Lifecycle Management",
-      "definition": "The per-domain private key generated alongside a CSR (ACME flow) or handed back by the Workload API (SPIFFE flow). Written straight to disk at mode 0o600 by the node that creates it; its content never appears in AgentState, matching AcmeAccountKey's treatment.",
-      "evidence": "agent/nodes/csr.py:CsrGeneratorNode.run, agent/nodes/spiffe_attestor.py:SpiffeAttestorNode.run"
+      "definition": "The per-domain private key generated alongside a CSR. Written straight to disk at mode 0o600 by the node that creates it; its content never appears in AgentState, matching AcmeAccountKey's treatment.",
+      "evidence": "agent/nodes/csr.py:CsrGeneratorNode.run"
     },
     "AtomicWrite": {
       "bounded_context": "Certificate Lifecycle Management",
@@ -150,8 +129,8 @@
     },
     "AcmeEab": {
       "bounded_context": "Compliance and Regulation",
-      "definition": "External Account Binding (EAB) -- the HMAC-signed outer JWS that ties a new ACME account to a pre-existing CA account, required by DigiCert, ZeroSSL and Sectigo. Specified in RFC 8555 section 7.3.4 (EAB has no standalone RFC; the draft-ietf-acme-external-account-binding work was folded into RFC 8555 before publication -- RFC 8739 is an unrelated document, STAR certificates). Built by acme/jws.py:create_eab_jws (protected header {alg:HS256, kid:<eab_kid>, url:<newAccount>}, payload = the account public JWK, signature = HMAC-SHA256 over the decoded EAB key -- section 7.3.4 mandates a MAC-based alg but no specific one, HS256 is the project's choice); the key must be >= 16 bytes, an implementation minimum enforced by acme/jws.py:validate_eab_hmac_key (section 7.3.4 sets no key-length rule). Partial EAB config (only one of ACME_EAB_KEY_ID / ACME_EAB_HMAC_KEY set) is rejected before any network call by config.py:AcmeConfig.validate_eab_credentials, and again at newAccount time by acme/client.py:EabAcmeClient.",
-      "evidence": "acme/jws.py:create_eab_jws, acme/jws.py:validate_eab_hmac_key, acme/client.py:EabAcmeClient, config.py:AcmeConfig.validate_eab_credentials"
+      "definition": "External Account Binding (EAB) -- the HMAC-signed outer JWS that ties a new ACME account to a pre-existing CA account, required by DigiCert, ZeroSSL and Sectigo. Specified in RFC 8555 section 7.3.4 (EAB has no standalone RFC; the draft-ietf-acme-external-account-binding work was folded into RFC 8555 before publication -- RFC 8739 is an unrelated document, STAR certificates). Built by acme/jws.py:create_eab_jws (protected header {alg:HS256, kid:<eab_kid>, url:<newAccount>}, payload = the account public JWK, signature = HMAC-SHA256 over the decoded EAB key -- section 7.3.4 mandates a MAC-based alg but no specific one, HS256 is the project's choice); the key must be >= 16 bytes, an implementation minimum enforced by acme/jws.py:validate_eab_hmac_key (section 7.3.4 sets no key-length rule). Partial EAB config (only one of ACME_EAB_KEY_ID / ACME_EAB_HMAC_KEY set) is rejected before any network call by config.py:Settings.validate_eab_credentials, and again at newAccount time by acme/client.py:EabAcmeClient.",
+      "evidence": "acme/jws.py:create_eab_jws, acme/jws.py:validate_eab_hmac_key, acme/client.py:EabAcmeClient, config.py:Settings.validate_eab_credentials"
     },
     "Rfc7638": {
       "bounded_context": "Compliance and Regulation",
@@ -173,18 +152,6 @@
      "note": "Held as AgentState.cert_records, one per managed domain, produced by scanning and consumed by RenewalPlannerNode."},
     {"subject": "NodeRegistry", "predicate": "persists", "object": "NodeCallable",
      "note": "Not persistence in the storage sense -- 'persists' here means NodeRegistry is the sole place instances of any NodeCallable are constructed from, matching TaskStore's role for Task in the reference ontology."},
-    {"subject": "CertIssuanceMode", "predicate": "determines", "object": "AcmeConfig",
-     "note": "make_settings() constructs AcmeConfig only when CERT_ISSUANCE_MODE=='acme'; the SpiffeConfig fields do not exist on the resulting settings object at all."},
-    {"subject": "CertIssuanceMode", "predicate": "determines", "object": "SpiffeConfig",
-     "note": "Symmetric to the AcmeConfig relation above -- exactly one of the two is ever live, never both."},
-    {"subject": "AgentState", "predicate": "relates", "object": "AcmeConfig",
-     "note": "AgentState carries both ACME-flow and SPIFFE-flow fields simultaneously even though CertIssuanceMode means only one config/flow is active per process -- an intentional shared shape (agent-state-typed-schema in concept_store), not drift."},
-    {"subject": "AgentState", "predicate": "relates", "object": "SpiffeConfig",
-     "note": "Same shared-shape relationship as the AcmeConfig entry above, for the SPIFFE side."},
-    {"subject": "SpiffeAttestorNode", "predicate": "relates", "object": "OrderFinalizerNode",
-     "note": "Functional analogues across bounded contexts: both are the step that turns an in-flight request into usable cert+key material, one via ACME finalize+download, the other via a single Workload API fetch."},
-    {"subject": "SVID", "predicate": "relates", "object": "AcmeOrder",
-     "note": "SVID is what SpiffeAttestorNode writes into current_order.full_chain_pem so storage_manager can be reused unchanged -- the SPIFFE flow deliberately borrows AcmeOrder's field as its handoff point rather than defining a parallel one."},
     {"subject": "AcmeAccountKey", "predicate": "references", "object": "AgentState",
      "note": "Only account_key_path is referenced from state; the key itself is loaded fresh from disk by whichever node needs it, never stored inline -- same treatment DomainPrivateKey gets."},
     {"subject": "DomainPrivateKey", "predicate": "references", "object": "AgentState",
@@ -225,7 +192,7 @@
      "note": "EAB is the outer JWS wrapped around RFC 8555's newAccount request; the binding is defined in RFC 8555 section 7.3.4. EabAcmeClient overrides only the newAccount payload, everything else is the plain Rfc8555 flow."},
     {"subject": "Challenge", "predicate": "references", "object": "Rfc7638",
      "note": "The key-authorization a Challenge proves (token + '.' + thumbprint) uses the RFC 7638 section 3.2 canonical JWK thumbprint from acme/jws.py:compute_jwk_thumbprint for both HTTP-01 and DNS-01."},
-    {"subject": "AcmeConfig", "predicate": "references", "object": "AcmeEab",
-     "note": "AcmeConfig carries ACME_EAB_KEY_ID / ACME_EAB_HMAC_KEY and validate_eab_credentials rejects a partial pair before any network call -- the config-side half of the EAB obligation AcmeEab names."}
+    {"subject": "Settings", "predicate": "references", "object": "AcmeEab",
+     "note": "Settings carries ACME_EAB_KEY_ID / ACME_EAB_HMAC_KEY and validate_eab_credentials rejects a partial pair before any network call -- the config-side half of the EAB obligation AcmeEab names."}
   ]
 }

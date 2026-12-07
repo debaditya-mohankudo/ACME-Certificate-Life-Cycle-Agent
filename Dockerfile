@@ -1,6 +1,6 @@
 # ── Stage 0: runtime-deps ─────────────────────────────────────────────────────
 # Runtime dependencies only (no dev group, no extras unless asked for).
-# Optional extras (LLM provider, DNS provider, spiffe) are opt-in at build time:
+# Optional extras (LLM provider, DNS provider) are opt-in at build time:
 #   docker build --build-arg UV_EXTRAS="--extra llm-anthropic --extra dns-cloudflare" ...
 FROM python:3.12-slim AS runtime-deps
 

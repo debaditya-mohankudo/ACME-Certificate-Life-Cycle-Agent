@@ -60,7 +60,7 @@ competing ways of expressing "CA-specific behaviour" in the same module.
 CLI overrides follow the existing precedent in `main.py`:
 `--ca-provider` / `--acme-directory-url` are parsed as `argparse` flags
 (`main.py:461-470`) and applied via `apply_runtime_settings_overrides()`
-(`main.py:366-386`), which builds a new `config.AcmeConfig` via
+(`main.py:366-386`), which builds a new `config.Settings` via
 `build_settings_from_override()` (`main.py:339-363`) and swaps the
 `config.settings` singleton for the remainder of the process. The new flag
 below follows the same shape.
@@ -135,7 +135,7 @@ For every `key:value` pair in `--optional-keys`:
 All three are raised as `ValueError` during CLI/settings processing, before
 any network call — consistent with the existing "fail fast at settings
 construction" pattern used for EAB validation
-(`AcmeConfig.validate_eab_credentials`, `config.py`).
+(`Settings.validate_eab_credentials`, `config.py`).
 
 ### 5. Disjointness — no override semantics needed
 

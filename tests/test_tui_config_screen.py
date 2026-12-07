@@ -44,7 +44,7 @@ def isolated_env(tmp_path, monkeypatch):
 async def test_config_screen_composes_with_current_values(isolated_env):
     import config
 
-    config.settings = config.make_settings()
+    config.settings = config.Settings()
 
     app = _ConfigScreenApp()
     async with app.run_test() as pilot:
@@ -58,7 +58,7 @@ async def test_config_screen_composes_with_current_values(isolated_env):
 async def test_config_screen_rejects_invalid_combo_without_writing(isolated_env):
     import config
 
-    config.settings = config.make_settings()
+    config.settings = config.Settings()
     env_before = (isolated_env / ".env").read_text()
 
     app = _ConfigScreenApp()
@@ -79,7 +79,7 @@ async def test_config_screen_rejects_invalid_combo_without_writing(isolated_env)
 async def test_config_screen_saves_valid_combo_and_home_screen_reflects_it(isolated_env):
     import config
 
-    config.settings = config.make_settings()
+    config.settings = config.Settings()
 
     from tui.app import AcmeTuiApp
 

@@ -41,57 +41,18 @@ requires_pebble = pytest.mark.skipif(
 )
 
 
-# ─── SPIRE availability check ─────────────────────────────────────────────────
-# Unlike Pebble's TCP port, the Workload API is a Unix domain socket, shared
-# via a named Docker volume (not a host bind mount — Docker Desktop on
-# macOS does not proxy bind-mounted Unix sockets from container to host).
-# These integration tests therefore run *inside* the spire-test container
-# (see doc/SPIRE_TESTING_SERVER.md), where SPIRE_AGENT_SOCKET_PATH resolves
-# to the in-container path docker-compose.spire.yml sets.
-
-_SPIRE_AGENT_SOCKET_PATH = os.getenv(
-    "SPIRE_AGENT_SOCKET_PATH", "/tmp/spire-agent/public/api.sock"
-)
-
-
-def _spire_running(socket_path: str = _SPIRE_AGENT_SOCKET_PATH) -> bool:
-    """Return True if the SPIRE Agent's Workload API socket is reachable."""
-    if not Path(socket_path).exists():
-        return False
-    try:
-        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as sock:
-            sock.settimeout(1)
-            sock.connect(socket_path)
-        return True
-    except OSError:
-        return False
-
-
-requires_spire = pytest.mark.skipif(
-    not _spire_running(),
-    reason=(
-        "SPIRE not running — see doc/SPIRE_TESTING_SERVER.md: "
-        "docker compose -f docker-compose.spire.yml up -d spire-server && "
-        "./spire/register-workload.sh && "
-        "SPIRE_JOIN_TOKEN=$(cat spire/data/join_token.txt) "
-        "docker compose -f docker-compose.spire.yml up -d spire-agent"
-    ),
-)
-
-
 # ─── Settings patch ───────────────────────────────────────────────────────────
-# AcmeConfig/SpiffeConfig are two separate classes — only one is ever
-# instantiated (config.make_settings()), so these fixtures swap the whole
-# config.settings singleton object rather than mutating individual fields.
+# These fixtures swap the whole config.settings singleton object rather than
+# mutating individual fields, and restore the original after the test.
 
 @pytest.fixture()
 def pebble_settings(tmp_path: Path):
     """
-    Replace the live settings singleton with an AcmeConfig pointed at local
+    Replace the live settings singleton with a Settings pointed at local
     Pebble, restore the original singleton object after the test.
     """
     import config
-    from config import AcmeConfig
+    from config import Settings
 
     original_settings = config.settings
 
@@ -101,7 +62,7 @@ def pebble_settings(tmp_path: Path):
     cert_store.mkdir()
     account_key = tmp_path / "account.key"
 
-    config.settings = AcmeConfig(
+    config.settings = Settings(
         CA_PROVIDER="custom",
         ACME_DIRECTORY_URL=f"https://{_PEBBLE_HOST}:14000/dir",
         ACME_EAB_KEY_ID="",
@@ -129,7 +90,7 @@ def dns_settings(pebble_settings):
     """
     Extend pebble_settings to use DNS-01 challenge mode with a mocked provider.
 
-    Mutates the already-swapped AcmeConfig instance's attrs directly — no
+    Mutates the already-swapped Settings instance's attrs directly — no
     separate restore needed, since pebble_settings' own teardown discards the
     whole object (DNS-field mutations included).
     """
@@ -139,36 +100,6 @@ def dns_settings(pebble_settings):
     pebble_settings.CLOUDFLARE_API_TOKEN = "fake-token-for-testing"
 
     yield pebble_settings
-
-
-# ─── SPIRE settings fixture ────────────────────────────────────────────────────
-
-@pytest.fixture()
-def spire_settings(tmp_path: Path):
-    """
-    Replace the live settings singleton with a SpiffeConfig pointed at the
-    local SPIRE harness, restore the original singleton object after the test.
-    """
-    import config
-    from config import SpiffeConfig
-
-    original_settings = config.settings
-
-    cert_store = tmp_path / "certs"
-    cert_store.mkdir()
-
-    config.settings = SpiffeConfig(
-        SPIRE_AGENT_SOCKET_PATH=_SPIRE_AGENT_SOCKET_PATH,
-        SPIFFE_TRUST_DOMAIN="example.org",
-        MANAGED_SPIFFE_IDS=["spiffe://example.org/workload/demo"],
-        CERT_STORE_PATH=str(cert_store),
-        MAX_RETRIES=1,
-        ANTHROPIC_API_KEY="dummy-key-for-testing",
-    )
-
-    yield config.settings
-
-    config.settings = original_settings
 
 
 # ─── LLM mock helpers ─────────────────────────────────────────────────────────

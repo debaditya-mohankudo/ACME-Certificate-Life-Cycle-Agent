@@ -65,7 +65,7 @@ class DomainStatusScreen(Screen):
         table = self.query_one("#domain-table", DataTable)
         table.clear()
 
-        domains = getattr(config.settings, "MANAGED_DOMAINS", []) or []
+        domains = config.settings.MANAGED_DOMAINS
         if not domains:
             return
 

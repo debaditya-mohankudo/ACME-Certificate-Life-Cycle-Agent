@@ -38,7 +38,7 @@ stage; no `uv`, no pytest/mcp/dev group) plus the application source: `agent/`, 
 (`import main` and `main.py --help`) fails the build if any runtime module is missing
 from that list — add new top-level runtime modules to the `COPY` line in the Dockerfile.
 
-Optional extras (LLM provider, DNS provider, spiffe) are not installed by default. Add
+Optional extras (LLM provider, DNS provider) are not installed by default. Add
 them at build time:
 
 ```bash

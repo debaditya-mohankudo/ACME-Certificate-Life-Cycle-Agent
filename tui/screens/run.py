@@ -79,7 +79,7 @@ class RunScreen(Screen):
         hardcoded to 'letsencrypt_staging', which silently diverged from
         whatever the user had just saved via ConfigScreen (e.g. 'custom' for
         Pebble testing) — reported live by a user running Pebble."""
-        value = getattr(config.settings, "CA_PROVIDER", "letsencrypt_staging")
+        value = config.settings.CA_PROVIDER
         return value if value in {c[1] for c in CA_PROVIDER_CHOICES} else "letsencrypt_staging"
 
     def compose(self) -> ComposeResult:
@@ -88,7 +88,7 @@ class RunScreen(Screen):
         yield Vertical(
             bordered(
                 Input(
-                    value=",".join(getattr(config.settings, "MANAGED_DOMAINS", []) or []),
+                    value=",".join(config.settings.MANAGED_DOMAINS),
                     placeholder="domain.com,other.com",
                     id="domain-input",
                 ),
@@ -159,7 +159,7 @@ class RunScreen(Screen):
         """
         worker = get_current_worker()
         argv = [sys.executable, "main.py", "--once", "--domains", *domains, "--ca-provider", ca_provider]
-        challenge_mode = getattr(config.settings, "HTTP_CHALLENGE_MODE", "standalone")
+        challenge_mode = config.settings.HTTP_CHALLENGE_MODE
         exit_code = 1
         last_error: str | None = None
         try:

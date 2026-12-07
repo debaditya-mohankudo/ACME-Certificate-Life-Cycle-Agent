@@ -2,8 +2,6 @@
 ![alt text](<Screenshot 2026-07-15 at 17.29.05.png>)
 An intelligent, agentic TLS certificate manager built on **LangGraph** and **Claude**. It monitors certificate expiry across multiple domains, uses an LLM to plan and prioritize renewals, executes the full **ACME RFC 8555** flow against **any RFC 8555-compliant CA** (DigiCert, Let's Encrypt, or custom), and stores issued certificates as PEM files on the local filesystem — all on a configurable daily schedule.
 
-The lifecycle logic (monitor → plan → issue → renew → revoke) is protocol-agnostic — ACME is one issuance backend. Set `CERT_ISSUANCE_MODE=spiffe` and the same agent issues **SPIFFE SVIDs** (workload identity certs) via a local **SPIRE** deployment instead — attestation-based auth, no HTTP-01/DNS-01 challenge, no public CA — for agentic and service-mesh environments. Strictly either/or per running instance; see [DESIGN_SPIFFE_SVID_EXTENSION.md](doc/DESIGN_SPIFFE_SVID_EXTENSION.md).
-
 **Deterministic mode** (`LLM_DISABLED=true`): No LLM API calls; fully auditable renewal logic for air-gapped installations and cost optimization.
 
 ---
@@ -20,7 +18,6 @@ The lifecycle logic (monitor → plan → issue → renew → revoke) is protoco
 | Usage | [USAGE.md](doc/USAGE.md) |
 | MCP server usage | [MCP_SERVER.md](doc/MCP_SERVER.md) |
 | Pebble testing server | [PEBBLE_TESTING_SERVER.md](doc/PEBBLE_TESTING_SERVER.md) |
-| SPIFFE SVID extension (design + SPIRE test harness) | [DESIGN_SPIFFE_SVID_EXTENSION.md](doc/DESIGN_SPIFFE_SVID_EXTENSION.md) · [SPIRE_TESTING_SERVER.md](doc/SPIRE_TESTING_SERVER.md) |
 | Configuration reference | [CONFIGURATION.md](doc/CONFIGURATION.md) |
 | Certificate revocation | [REVOCATION_IMPLEMENTATION.md](doc/REVOCATION_IMPLEMENTATION.md) |
 | Certificate storage layout | [CERTIFICATE_STORAGE.md](doc/CERTIFICATE_STORAGE.md) |

@@ -26,13 +26,9 @@ async def test_home_screen_composes():
 
 
 class _FakeAcmeSettings:
-    """Hardcoded acme-mode stand-in for config.settings — deterministic
-    regardless of whatever mode the ambient .env actually resolves to, and
-    intentionally has no SPIFFE_TRUST_DOMAIN/MANAGED_SPIFFE_IDS attributes at
-    all, matching AcmeConfig's real shape (see config.py: the inactive
-    mode's fields don't exist on the object)."""
+    """Hardcoded stand-in for config.settings — deterministic regardless of
+    what the ambient .env resolves to."""
 
-    CERT_ISSUANCE_MODE = "acme"
     CA_PROVIDER = "letsencrypt"
     ACME_DIRECTORY_URL = "https://acme-v02.api.letsencrypt.org/directory"
     MANAGED_DOMAINS = ["example.com", "shop.example.com"]
@@ -48,8 +44,6 @@ def test_format_config_summary_acme_mode(monkeypatch):
     assert "Managed domains (2):" in summary
     assert "example.com" in summary
     assert "Deterministic mode (no LLM calls)" in summary
-    # SPIFFE-only fields must never be accessed in acme mode
-    assert "SPIFFE" not in summary
 
 
 @pytest.mark.asyncio

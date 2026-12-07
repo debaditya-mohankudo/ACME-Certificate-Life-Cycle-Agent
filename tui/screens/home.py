@@ -1,14 +1,6 @@
-"""HomeScreen — read-only config summary (CA_PROVIDER or SPIFFE trust domain,
-managed domains/SVIDs, LLM mode). No network calls, no cert-store access —
-matches the safety of main.py's existing read-only query commands.
-
-Every mode-specific field is read via getattr(config.settings, field, default),
-not direct attribute access: CERT_ISSUANCE_MODE dispatches config.settings to
-exactly one of AcmeConfig/SpiffeConfig at construction time, and the inactive
-mode's fields simply don't exist on the object (accessing them raises
-AttributeError — see config.py's module docstring and the repo's own
-getattr-with-default convention already used in agent/nodes/scanner.py and
-agent/nodes/storage.py for the same reason).
+"""HomeScreen — read-only config summary (CA_PROVIDER, managed domains, LLM
+mode). No network calls, no cert-store access — matches the safety of
+main.py's existing read-only query commands.
 
 Imports the `config` module and reads `config.settings.*` live, rather than
 `from config import settings` — the latter binds a name at import time, and
@@ -32,41 +24,20 @@ from tui.tui_widgets import bordered, breadcrumb_bar, log_ui, stat_tile, status_
 
 
 def _format_config_summary() -> str:
-    mode = getattr(config.settings, "CERT_ISSUANCE_MODE", "acme")
-    lines = [] #[f"Issuance mode: [b]{mode}[/b]"]
-
-    if mode == "spiffe":
-        trust_domain = getattr(config.settings, "SPIFFE_TRUST_DOMAIN", "") or "(not set)"
-        svids = getattr(config.settings, "MANAGED_SPIFFE_IDS", []) or []
-        lines.append(f"SPIFFE trust domain: {trust_domain}")
-        lines.append(f"Managed SPIFFE IDs ({len(svids)}):")
-        lines.extend(f"  - {svid}" for svid in svids) if svids else lines.append("  (none configured)")
-    else:
-        ca_provider = getattr(config.settings, "CA_PROVIDER", "?")
-        directory_url = getattr(config.settings, "ACME_DIRECTORY_URL", "") or "(resolved from CA_PROVIDER preset)"
-        domains = getattr(config.settings, "MANAGED_DOMAINS", []) or []
-        challenge_mode = getattr(config.settings, "HTTP_CHALLENGE_MODE", "standalone")
-        #lines.append(f"CA provider: {ca_provider}")
-        lines.append(f"ACME directory URL: {directory_url}")
-        lines.append(f"Challenge mode: {challenge_mode}")
-        #lines.append(f"Managed domains ({len(domains)}):")
-        #lines.extend(f"  - {d}" for d in domains) if domains else lines.append("  (none configured)")
-
-    llm_disabled = getattr(config.settings, "LLM_DISABLED", True)
-    llm_line = "Deterministic mode (no LLM calls)" if llm_disabled else (
-        f"LLM planner enabled — provider: {getattr(config.settings, 'LLM_PROVIDER', '?')}"
-    )
-    lines.append("")
-    #lines.append(llm_line)
+    directory_url = config.settings.ACME_DIRECTORY_URL or "(resolved from CA_PROVIDER preset)"
+    lines = [
+        f"ACME directory URL: {directory_url}",
+        f"Challenge mode: {config.settings.HTTP_CHALLENGE_MODE}",
+        "",
+    ]
 
     return "\n".join(lines)
 
 
 def _status_chips() -> list[Static]:
-    mode = getattr(config.settings, "CERT_ISSUANCE_MODE", "acme")
-    llm_disabled = getattr(config.settings, "LLM_DISABLED", True)
+    llm_disabled = config.settings.LLM_DISABLED
     return [
-        status_chip(f"{mode} mode", kind="success"),
+        status_chip("acme mode", kind="success"),
         status_chip("deterministic (No LLM calls)" if llm_disabled else "LLM planner enabled", kind="success" if llm_disabled else "warning"),
     ]
 
@@ -85,12 +56,8 @@ def _list_value(items: list[str], max_shown: int = 3) -> str:
 
 
 def _stat_tiles() -> list[Widget]:
-    mode = getattr(config.settings, "CERT_ISSUANCE_MODE", "acme")
-    if mode == "spiffe":
-        svids = getattr(config.settings, "MANAGED_SPIFFE_IDS", []) or []
-        return [stat_tile(f"Managed SVIDs ({len(svids)})", _list_value(svids))]
-    domains = getattr(config.settings, "MANAGED_DOMAINS", []) or []
-    ca_provider = getattr(config.settings, "CA_PROVIDER", "?")
+    domains = config.settings.MANAGED_DOMAINS
+    ca_provider = config.settings.CA_PROVIDER
     return [
         stat_tile(f"Managed Domains ({len(domains)})", _list_value(domains)),
         stat_tile("CA Provider", ca_provider),
@@ -113,7 +80,7 @@ class HomeScreen(Screen):
             Static(
                 "ACME Certificate Lifecycle Agent — TUI\n\n"
                 "A deterministic LangGraph state machine that automates TLS "
-                "certificate renewal via ACME (or SPIFFE SVID issuance). This "
+                "certificate renewal via ACME. This "
                 "TUI drives the same CLI (main.py) a terminal user would — it "
                 "never bypasses the graph or the CLI's own safety checks.",
                 id="intro",

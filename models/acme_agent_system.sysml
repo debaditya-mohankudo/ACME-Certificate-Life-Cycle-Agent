@@ -14,14 +14,7 @@ package AcmeAgentSystem {
          * know how a request is signed. That split is what allows the ordering
          * to be reviewed for determinism without re-reviewing the protocol,
          * and vice versa.
-         *
-         * ONE SYSTEM, TWO ISSUANCE MODES. AcmeRenewalWorkflow and
-         * SpiffeIssuance are alternative middles sharing a common entry
-         * (certificate scanning) and terminus (summary reporting). They are
-         * never both wired into the same compiled graph. Modelling them as
-         * peers rather than as one parameterised part matches the code and
-         * keeps the ACME protocol requirements from appearing to constrain a
-         * mode that does not speak ACME at all. */
+ */
 
     private import Foundation::Foundation;
 
@@ -113,18 +106,6 @@ package AcmeAgentSystem {
         part foundation : Foundation;
     }
 
-    part def SpiffeIssuance {
-        doc /* The alternative issuance mode: obtaining identity documents by
-             * workload attestation rather than by ACME challenge. Corresponds
-             * to agent/nodes/spiffe_attestor.py and the spire/ deployment.
-             *
-             * Terminal by design — a failed attestation is not retried within
-             * the domain iteration, because attestation failure means the
-             * workload is not who it claims to be, and retrying that is
-             * neither meaningful nor safe. */
-        part foundation : Foundation;
-    }
-
     part def ControlSurfaces {
         doc /* The ways a human or another program drives the agent: the CLI,
              * the MCP server, and the terminal UI. Corresponds to main.py,
@@ -146,7 +127,6 @@ package AcmeAgentSystem {
         part failurePolicy : FailurePolicy;
         part certificateStore : CertificateStore;
         part revocationWorkflow : RevocationWorkflow;
-        part spiffeIssuance : SpiffeIssuance;
         part controlSurfaces : ControlSurfaces;
         part foundation : Foundation;
     }

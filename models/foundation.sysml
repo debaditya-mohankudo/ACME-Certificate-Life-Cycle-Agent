@@ -7,12 +7,11 @@ package Foundation {
          * Two properties are load-bearing elsewhere in this model and are
          * recorded here because they are easy to lose in a refactor:
          *
-         *   1. Issuance mode is resolved ONCE, into exactly one settings
-         *      object. config.settings is either an AcmeConfig or a
-         *      SpiffeConfig, never a union carrying both field sets. Every
-         *      "which mode are we in" decision downstream — including which
-         *      node set gets wired into the graph — reads that single
-         *      resolution rather than re-deriving it.
+         *   1. Settings are resolved ONCE, into a single config.settings
+         *      object validated at construction. Every downstream decision
+         *      reads that object rather than re-reading the environment, and
+         *      a mutating caller replaces it whole rather than editing fields
+         *      in place.
          *
          *   2. The logger is a process singleton whose run id is generated at
          *      first construction and never changes. Every log line is

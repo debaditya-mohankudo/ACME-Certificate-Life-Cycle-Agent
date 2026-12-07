@@ -9,7 +9,7 @@ but treat drift as a bug either way.
 - **`foundation.sysml`** — the cross-cutting settings resolution and
   structured logging shared by every other part (`config.py`, `logger.py`).
 - **`acme_agent_system.sysml`** — the structural model: protocol client vs.
-  workflow orchestration, the two issuance modes (ACME / SPIFFE), and how
+  workflow orchestration, and how
   responsibilities map onto `agent/`, `acme/`, and related modules.
 - **`renewal_lifecycle.sysml`** — the ACME renewal workflow as a state
   machine, transcribed from the `add_edge`/`add_conditional_edges` calls in

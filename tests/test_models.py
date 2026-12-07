@@ -71,10 +71,10 @@ def _snake_to_camel(name: str) -> str:
 
 
 def _acme_graph_source() -> str:
-    """Just the ACME builder — the SPIFFE builder is a different machine."""
+    """Just the ACME builder."""
     text = GRAPH.read_text()
     start = text.index("def _build_acme_graph")
-    end = text.index("def _build_spiffe_graph")
+    end = text.index("def initial_state")
     return text[start:end]
 
 
