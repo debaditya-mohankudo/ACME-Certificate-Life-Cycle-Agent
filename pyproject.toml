@@ -1,7 +1,7 @@
 [project]
 name = "acme-certificate-lifecycle-agent"
 version = "0.1.0"
-description = "LangGraph state machine + Claude agent for automated TLS certificate renewal via ACME RFC 8555"
+description = "LangGraph state machine for automated TLS certificate renewal via ACME RFC 8555"
 readme = "README.md"
 license = { file = "LICENSE" }
 requires-python = ">=3.12"

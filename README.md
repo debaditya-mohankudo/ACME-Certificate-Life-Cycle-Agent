@@ -30,7 +30,7 @@ python main.py --generate-test-cert example.com --days 90
 python main.py --revoke-cert example.com --reason 4
 ```
 
-The CLI is the only program interface. Non-technical users running this repo in Claude Code can instead say "enroll a certificate for my domain" to invoke the guided `enroll-cert` skill (`.claude/skills/enroll-cert/`), which collects the needed inputs in plain English and diagnoses challenge failures (DNS/HTTP checks) automatically.
+The CLI is the only program interface. In Claude Code, three guided skills in `.claude/skills/` are available: `enroll-cert` (say "enroll a certificate for my domain"; collects the inputs in plain English and diagnoses DNS/HTTP challenge failures), `revoke-cert` (revoke a certificate, with a plain-English reason) and `tls-hygiene` (read-only check of how a public server name serves TLS).
 
 ## Project Planning
 Epic planning, subtask creation, task grooming, task implementation using https://github.com/debaditya-mohankudo/Lite-Task-Framework
