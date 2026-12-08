@@ -8,7 +8,9 @@ for creating test certificates programmatically.
 Usage (via main.py CLI):
     python main.py --generate-test-cert my.local --days 90
     python main.py --generate-test-cert example.com --days 7
-    python main.py --generate-test-cert old.example.com --days -5  # expired cert
+
+It replaces only its own earlier test output. A directory holding any other key
+or certificate is refused and left untouched.
 """
 from __future__ import annotations
 
@@ -28,7 +30,37 @@ from cryptography.x509.oid import NameOID
 
 import config
 from storage.atomic import atomic_write_bytes, atomic_write_text
-from storage.filesystem import sanitize_domain_for_path
+from storage.filesystem import _cert_matches_key, sanitize_domain_for_path
+
+TEST_ORG = "Test Org"
+
+
+def _refuse_unless_replaceable(output_dir: Path) -> None:
+    """
+    Raise FileExistsError unless every key and certificate in output_dir is this
+    module's own test output. A replaced private key cannot be recovered, so
+    anything unreadable or unrecognised is refused too.
+    """
+    cert_path = output_dir / "cert.pem"
+    key_path = output_dir / "privkey.pem"
+    # This module never writes a chain: its presence means an issued certificate.
+    ours = not any((output_dir / n).exists() for n in ("chain.pem", "fullchain.pem"))
+    if ours and (cert_path.exists() or key_path.exists()):
+        try:
+            cert_pem = cert_path.read_text()
+            cert = x509.load_pem_x509_certificate(cert_pem.encode())
+            cert.verify_directly_issued_by(cert)
+            orgs = cert.subject.get_attributes_for_oid(NameOID.ORGANIZATION_NAME)
+            ours = [o.value for o in orgs] == [TEST_ORG] and (
+                not key_path.exists() or _cert_matches_key(cert_pem, key_path.read_bytes())
+            )
+        except Exception:
+            ours = False
+    if not ours:
+        raise FileExistsError(
+            f"{output_dir} holds a key or certificate that is not a test certificate; "
+            "nothing was written"
+        )
 
 
 def generate_self_signed_cert(
@@ -54,6 +86,8 @@ def generate_self_signed_cert(
         safe_domain = sanitize_domain_for_path(domain)
         output_dir = Path(config.settings.CERT_STORE_PATH) / safe_domain
     
+    _refuse_unless_replaceable(output_dir)
+
     # Ensure directory exists
     output_dir.mkdir(parents=True, exist_ok=True)
     
@@ -81,7 +115,7 @@ def generate_self_signed_cert(
             x509.NameAttribute(NameOID.COUNTRY_NAME, "US"),
             x509.NameAttribute(NameOID.STATE_OR_PROVINCE_NAME, "California"),
             x509.NameAttribute(NameOID.LOCALITY_NAME, "San Francisco"),
-            x509.NameAttribute(NameOID.ORGANIZATION_NAME, "Test Org"),
+            x509.NameAttribute(NameOID.ORGANIZATION_NAME, TEST_ORG),
             x509.NameAttribute(NameOID.COMMON_NAME, domain),
         ]
     )

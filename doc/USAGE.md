@@ -140,6 +140,14 @@ python main.py --domain-status my.local
 python main.py --domain-status my.local api.example.com
 ```
 
+## Generate a self-signed test certificate
+
+```bash
+python main.py --generate-test-cert example.com --days 90
+```
+
+Writes `cert.pem`, `privkey.pem` and `metadata.json` under `CERT_STORE_PATH/<domain>/`; `--days` is 1–3650. It replaces only an earlier test certificate. If the directory holds any other key or certificate, the command exits `1` and writes nothing; check what is there before moving it.
+
 ## Revoke certificates
 
 Revoke one or more certificates via ACME POST /revokeCert:

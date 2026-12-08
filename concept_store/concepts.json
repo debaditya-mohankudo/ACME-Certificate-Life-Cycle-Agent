@@ -1002,6 +1002,23 @@
         "domain-privkey-never-in-state"
       ]
     },
+    "test-cert-never-replaces-foreign-keys": {
+      "confidence": 0.8,
+      "contracts": [],
+      "created_at": "2026-12-08T02:37:14.310181+00:00",
+      "description": "The test certificate generator replaces only its own earlier output.",
+      "evidence": [
+        "scripts/generate_test_cert.py:_refuse_unless_replaceable",
+        "tests/test_generate_test_cert_guard.py:test_foreign_material_is_refused_and_untouched"
+      ],
+      "invariants": [
+        "If the target directory holds chain.pem or fullchain.pem, or any cert.pem/privkey.pem that is not a self-signed 'Test Org' certificate with its matching key, generation raises FileExistsError before writing anything"
+      ],
+      "last_validated": "2026-12-08T02:37:14.310197+00:00",
+      "module": "scripts/generate_test_cert.py",
+      "name": "test-cert-never-replaces-foreign-keys",
+      "related": []
+    },
     "tls-hygiene-check": {
       "confidence": 0.8,
       "contracts": [
@@ -1035,6 +1052,6 @@
     "extracted_at": "2026-07-04T03:55:16.785719+00:00",
     "last_reviewed": "2026-07-14T23:01:26.831965+00:00",
     "note": "validated at 537226e0c7be97d19517385e35523d0b6158c5c4; deep-corrected evidence for config.py/main.py/scanner.py/storage.py-derived concepts (drifted line ranges from AcmeConfig/SpiffeConfig split + CLI additions), fast-path bumped last_validated for concepts whose module had zero commits since prior extraction commit 4d79b09a1a0699e9807113c883511f6001034b73",
-    "updated_at": "2026-12-07T22:35:49.208897+00:00"
+    "updated_at": "2026-12-08T02:37:14.310287+00:00"
   }
 }
